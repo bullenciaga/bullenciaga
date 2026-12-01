@@ -5,8 +5,8 @@ import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../site/lock.html', import.meta.url), 'utf8');
 const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 const mint = 'BULLENxRbvuwjo4DLBKBbh23cNQ4ZbpDeQKuoVXL7exN';
-const firstCliff = Date.parse('2026-12-01T18:00:00Z');
-const lastCliff = Date.parse('2026-12-01T18:00:00Z');
+const firstCliff = Date.parse('2027-01-31T20:00:00Z');
+const lastCliff = Date.parse('2027-05-31T19:00:00Z');
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
 function mount(at) {
@@ -42,12 +42,14 @@ function mount(at) {
   };
 }
 
-assert.match(html,/G2J1d577cJiPjyE2jMzJzyVednFx9qDBBHZqZYsdyxLE/);
-assert.match(html,/BLeZ1x27jRM6uZabmhkiG5yqLWeCv9J7K2K24wbW3qV5/);
-assert.match(html,/5uquyi4cQ4PV6bLUpBBp5rhuV3kMDjv8pGFKkKm4JmH1/);
-assert.match(html,/H6cULEt3UrJVT3rVvSkTazV5Kk1LXAYcqMGRJjxhuUpA/);
-assert.match(html,/01 Dec 2026 · 19:00 CET/,'December uses winter time in Warsaw');
-assert.equal([...html.matchAll(/data-cliff="2026-12-01T18:00:00Z"/g)].length,2,'Both independently verified escrows share the December cliff');
+assert.match(html,/FaMtoSyRj3JT3BxqZsyJrBzqjndegsy1qPV3i9AsCwEA/);
+assert.match(html,/4BUpNyDbepQfozwmn8m15QCNqCdxYxL84rYkUj3dKUR5/);
+assert.match(html,/7n5rATwpymFWpwRnsWnTb3gNvSdgD2orH7ojhtgLbJVt/);
+assert.match(html,/7TL64U86qmqrWq4HXPDtEwLsdHK6T2h2n4S2FkSEz173/);
+assert.match(html,/31 Jan 2027 · 21:00 CET/,'January uses winter time in Warsaw');
+assert.match(html,/31 May 2027 · 21:00 CEST/,'May uses summer time in Warsaw');
+assert.deepEqual([...html.matchAll(/data-cliff="([^"]+)"/g)].map(match => Date.parse(match[1])), [firstCliff, lastCliff]);
+assert.doesNotMatch(html,/G2J1d577cJiPjyE2jMzJzyVednFx9qDBBHZqZYsdyxLE|5uquyi4cQ4PV6bLUpBBp5rhuV3kMDjv8pGFKkKm4JmH1|2026-12-01T18:00:00Z/,'The December escrows are historical');
 assert.doesNotMatch(html,/GDupLrHAWRDjRwRm1EbaZgUpokXTaet8V8Sx4YXLNbig|77ZDopFakotMNBkevreQWBQtFsuUPNsSQchG7vUgsA1G|2026-11-01T18:00:00Z/,'The claimed November escrow is not current');
 assert.doesNotMatch(html,/GkrEDh76bcovVr3xPbxtUeXWEAJhfhTLQ2Z3oSVHCXB9|7Pz8CoXocwLEYgxhBTUfUx32TYjM62pwWoLK6EFiN89o|2026-10-04T17:00:00Z/,'Previous claimed escrow is not a current reserve');
 assert.doesNotMatch(html,/A6TLCJ8Kasy53pqzKwt2TtJ68JqCZgCi8p6Jo5g7VkuM|84iH6gSnokn6eWLqQyZsa7otgurf8g76dvxVNQQjBeoW|2026-10-02T17:00:00Z/);
@@ -69,14 +71,21 @@ assert.equal(page.values[1].textContent,'(≈ $42,500.00 USD)');
 page.state.now = firstCliff;
 page.tick();
 assert.equal(page.elements['locked-total'].textContent,'—');
-assert.equal(page.elements['elapsed-cliffs'].textContent,'2');
-assert.match(page.cliffs[1].textContent,/Cliff reached/);
+assert.equal(page.elements['elapsed-cliffs'].textContent,'1');
+assert.match(page.cliffs[1].textContent,/Hard cliff in/);
 assert.match(page.cliffs[0].textContent,/Cliff reached/);
-page.state.supply = {mint,nonCirculating:0,updatedAt:new Date(firstCliff).toISOString()};
+page.state.supply = {mint,nonCirculating:212500000,updatedAt:new Date(firstCliff).toISOString()};
 page.refresh(); await settle();
-assert.equal(page.elements['locked-total'].textContent,'0');
+assert.equal(page.elements['locked-total'].textContent,'212.5M');
 
+page.state.now = lastCliff - 30000;
+page.state.supply = {mint,nonCirculating:212500000,updatedAt:new Date(lastCliff - 30000).toISOString()};
+page.refresh(); await settle();
+assert.equal(page.elements['locked-total'].textContent,'212.5M');
 page.state.now = lastCliff;
+page.tick();
+assert.equal(page.elements['locked-total'].textContent,'—');
+assert.match(page.cliffs[1].textContent,/Cliff reached/);
 page.state.supply = {mint,nonCirculating:0,updatedAt:new Date(lastCliff).toISOString()};
 page.refresh(); await settle();
 assert.equal(page.elements['locked-total'].textContent,'0','A confirmed zero differs from an unavailable balance');
