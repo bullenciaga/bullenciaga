@@ -72,8 +72,8 @@ for (const section of ['MOBILE BUYING', 'ONE HOUSE', 'THE TAPE', 'HOUSE DESK', '
   if (!archiveSource.includes(section)) failures.push(`patchnotes-001.html: archived public release record omits ${section}`);
 }
 for (const proof of [
-  'https://lock.jup.ag/escrow/G2J1d577cJiPjyE2jMzJzyVednFx9qDBBHZqZYsdyxLE',
-  'https://lock.jup.ag/escrow/5uquyi4cQ4PV6bLUpBBp5rhuV3kMDjv8pGFKkKm4JmH1',
+  'https://lock.jup.ag/escrow/FaMtoSyRj3JT3BxqZsyJrBzqjndegsy1qPV3i9AsCwEA',
+  'https://lock.jup.ag/escrow/7n5rATwpymFWpwRnsWnTb3gNvSdgD2orH7ojhtgLbJVt',
   '25,000,000', '212,500,000', 'Vesting rate', 'Can cancel',
 ]) {
   if (!lockSource.includes(proof)) failures.push(`lock.html: public reserve record omits ${proof}`);
