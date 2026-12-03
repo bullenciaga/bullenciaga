@@ -7,8 +7,6 @@
   <script defer src="/bullen-header.js"></script>
 <script>!function(d,p){var e=d.documentElement,f=(p.split('/').pop()||'index').toLowerCase().replace(/\.html$/,'')||'index';e.dataset.bullenPage=f;var m=matchMedia('(max-width: 820px)').matches;e.classList.add('bullen-booting');window.__BULLEN_REVEAL=function(ready){if(!e.classList.contains('bullen-booting'))return;clearTimeout(window.__BULLEN_BOOT_TIMER);if(m&&!ready)d.querySelectorAll('link[data-bullen-fonts]').forEach(function(l){l.disabled=true});e.classList.remove('bullen-booting');e.classList.add('bullen-ready')};window.__BULLEN_BOOT_TIMER=setTimeout(function(){if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',function(){window.__BULLEN_REVEAL(false)},{once:true});else window.__BULLEN_REVEAL(false)},m?4000:1600)}(document,location.pathname);</script>
   <style data-bullen-boot>html.bullen-booting body > :not(.bullen-site-shell):not(.bullen-skip){opacity:0;visibility:hidden}
-    #rare-four[data-phase="manual-closed"] :is(.rf-entry-block,.rf-remaining,.rf-rules,.rf-check,.rf-live-rules,#rf-winners){display:none}
-    #rare-four:not([data-phase="manual-closed"]) .rf-closed-rules{display:none}
 </style>
   <link data-bullen-fonts rel="stylesheet" href="/fonts/house-fonts.css">
 <link rel="preload" href="/fonts/house-872e862918591a9e.woff2" as="font" type="font/woff2" crossorigin>
@@ -24,7 +22,6 @@
   <link rel="stylesheet" href="/follow500.css">
   <link rel="stylesheet" href="/herd777.css">
   <link rel="stylesheet" href="/rare-four.css">
-  <script type="module" src="/rare-four.mjs"></script>
   <script defer src="/herd777.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -186,15 +183,16 @@
     </div>
 
 
-<section class="rf" id="rare-four" aria-labelledby="rf-title">
- <div class="rf-top"><span class="rf-kicker" id="rf-phase">Verifying campaign status</span><span class="rf-kicker">FOUR ORIGINAL HERDS</span></div>
- <div class="rf-heading"><div><h2 id="rf-title">The Rare Four.</h2><p>Exceptional pieces.<br>A place in the House worth holding.</p></div><div class="rf-entry-block"><div class="rf-entry"><strong>100K</strong><span>new BULLEN bought + held<br>= one entry</span></div><a class="rf-buy" href="/buy">BUY BULLEN <span aria-hidden="true">↗</span></a></div></div>
- <ul class="rf-art"><li><a href="https://solscan.io/account/9dSL86deEYVeFKSec9geUYMPCk3VUHYjmJCe7mKbf7WK" target="_blank" rel="noopener noreferrer"><img src="/assets/giveaways/rare-four/herd-875.png" width="1024" height="1024" alt="Black bull with white horns, a golden helmet and a black BB jacket against tangerine." loading="eager"><span>HERD #875</span><small>Golden Helmet ↗</small></a></li><li><a href="https://solscan.io/account/BJF6hcXmjVaNwDWB8Fj6aNDD8xi8tAGpGUWx6w7Z7LD7" target="_blank" rel="noopener noreferrer"><img src="/assets/giveaways/rare-four/herd-853.png" width="1024" height="1024" alt="Rainbow bull in black sunglasses and a leather coat against hot pink." loading="eager"><span>HERD #853</span><small>Rainbow ↗</small></a></li><li><a href="https://solscan.io/account/9PMYRHWz3QWoVpU2gyyTALcq8EMjmyLaEYXmz9jutMmu" target="_blank" rel="noopener noreferrer"><img src="/assets/giveaways/rare-four/herd-677.png" width="1024" height="1024" alt="Diamond bull with red eyes and a black vest against cobalt blue." loading="eager"><span>HERD #677</span><small>Diamond Relic ↗</small></a></li><li><a href="https://solscan.io/account/BcP1m6FTKr4sS73otNoVAGCa9njRoBbxsa71tvavB8KT" target="_blank" rel="noopener noreferrer"><img src="/assets/giveaways/rare-four/herd-254.png" width="1024" height="1024" alt="White Ghost bull with engraved black horns and a black puffer against a silver gradient." loading="eager"><span>HERD #254</span><small>Ghost ↗</small></a></li></ul>
- <div class="rf-meter"><div class="rf-meter-heading"><div><span class="rf-kicker">WHOLE ENTRIES RETAINED</span><div><strong id="rf-entries">—</strong><span> / 250 entries</span></div></div><div class="rf-meta"><span><b id="rf-retained">—</b> / 25M BULLEN in complete batches</span><span><b id="rf-wallets">—</b> wallets</span></div></div><div class="rf-track" role="progressbar" aria-label="Verified whole giveaway entries" aria-valuemin="0" aria-valuemax="250" aria-valuetext="Not activated" id="rf-progress"><i id="rf-fill"></i></div><p class="rf-remaining"><b id="rf-remaining">—</b> whole entries still needed · incomplete batches do not advance this counter.</p><p id="rf-status" role="status">Loading verified retention and entries. Qualifying purchases begin at the previous campaign’s closing snapshot.</p></div>
- <div class="rf-rules"><div><span>01 / ACQUIRE</span><h3>Small buys add up.</h3><p>40K + 60K bought and retained earns one entry. Every full 100,000 earns another. Only complete entries advance the shared counter. No entry cap.</p></div><div><span>02 / RETAIN</span><h3>New means new.</h3><p>Only qualifying net buys since 10 October 2026, 22:15:24 UTC count, capped by your balance increase since that snapshot. Your entries and shared progress drop whenever your retained amount falls below a 100K threshold. Transfers out can reduce both too.</p></div><div><span>03 / WIN</span><h3>Four draws. No win cap.</h3><p>Each entry has the same chance in each draw. Winning keeps all your entries in play. One wallet can win all four; it is guaranteed only if it is the sole entrant.</p></div></div>
- <div class="rf-check"><div><span class="rf-kicker">YOUR PLACE IN THE DRAW</span><h3>Check your entries.</h3><p>No connection. No signature.</p></div><form id="rf-form"><label for="rf-wallet">Solana wallet address</label><div class="rf-input-row"><input id="rf-wallet" required minlength="32" maxlength="44" autocomplete="off" spellcheck="false" placeholder="Paste your wallet address"><button type="submit">CHECK →</button></div><p id="rf-result" role="status" aria-live="polite">Enter your wallet address to check your entries.</p></form></div>
- <div id="rf-winners" hidden><h3>The winning wallets</h3><ul></ul></div>
- <details class="rf-details rf-live-rules"><summary>The full counting and draw rules</summary><div><p>The opening boundary is the sealed HERD777 closing snapshot, slot <b>455416504</b>. Purchases must occur after that slot. The first fully reconciled finalized snapshot with at least <b>250 whole entries — 25,000,000 qualifying BULLEN in complete 100K batches</b> closes entries. There is no calendar deadline.</p><p>Qualifying retention is the lower of direct net official-pool buying and the wallet’s BULLEN balance growth since opening, floored at zero. Direct and supported aggregator-routed BULLEN purchases qualify. Existing holdings, gifts, wallet transfers and paired-token pass-through buys do not create purchase credit. The House custodian and operational wallets listed in the rules are excluded from both entries and retained progress.</p><p>Progress is the sum of whole entries, rounded down separately for each wallet. Incomplete batches stay in that wallet’s qualifying balance for future top-ups, but contribute nothing to the shared counter. Fractions from different wallets are never pooled. If a wallet has exactly 24,900,000 qualifying BULLEN (249 entries) and sells one token, it drops to 248 entries, leaving two entries to complete. Buying back that one token restores its 249th entry. A wallet at exactly 100,000 loses its entry after selling one token. Updates follow finalized chain verification; the counter can rise or fall. Missing or ambiguous chain data pauses verification and leaves the last verified figures visible.</p><p>Four independent, entry-weighted draws run in this order: <b>#875, #853, #677, #254</b>. Draws use replacement: no winning wallet or ticket is removed. The closing snapshot and future finalized Solana block seed are published before selection. A missed seed-publication deadline pauses the draw; it never rerolls. Prizes are delivered manually after the results.</p><p><a href="/assets/giveaways/rare-four/rules.json">Campaign rules and prize identities ↗</a> · <a href="https://bullenciaga.com/herd777-api/snapshot" target="_blank" rel="noopener noreferrer">Opening snapshot ↗</a></p></div></details>
+
+    <div id="campaigns" aria-live="polite">
+ <section class="campaign-section" id="completed" aria-labelledby="completed-title">
+  <div class="section-head"><h2 id="completed-title">Completed</h2><span>Final awards &amp; public records</span></div>
+  <div class="campaign-grid" data-group="completed">
+<article class="rf" id="rare-four" data-status="completed" aria-labelledby="rf-title">
+ <div class="rf-top"><span class="rf-kicker" id="rf-phase">Completed · all four pieces delivered</span><span class="rf-kicker">FOUR ORIGINAL HERDS</span></div>
+ <div class="rf-heading"><div><h2 id="rf-title">The Rare Four.</h2><p>Exceptional pieces.<br>A place in the House worth holding.</p></div></div>
+ <ul class="rf-art"><li><a href="https://solscan.io/account/9dSL86deEYVeFKSec9geUYMPCk3VUHYjmJCe7mKbf7WK" target="_blank" rel="noopener noreferrer"><img src="/assets/giveaways/rare-four/herd-875.png" width="1024" height="1024" alt="Black bull with white horns, a golden helmet and a black BB jacket against tangerine." loading="lazy"><span>HERD #875</span><small>Golden Helmet ↗</small></a></li><li><a href="https://solscan.io/account/BJF6hcXmjVaNwDWB8Fj6aNDD8xi8tAGpGUWx6w7Z7LD7" target="_blank" rel="noopener noreferrer"><img src="/assets/giveaways/rare-four/herd-853.png" width="1024" height="1024" alt="Rainbow bull in black sunglasses and a leather coat against hot pink." loading="lazy"><span>HERD #853</span><small>Rainbow ↗</small></a></li><li><a href="https://solscan.io/account/9PMYRHWz3QWoVpU2gyyTALcq8EMjmyLaEYXmz9jutMmu" target="_blank" rel="noopener noreferrer"><img src="/assets/giveaways/rare-four/herd-677.png" width="1024" height="1024" alt="Diamond bull with red eyes and a black vest against cobalt blue." loading="lazy"><span>HERD #677</span><small>Diamond Relic ↗</small></a></li><li><a href="https://solscan.io/account/BcP1m6FTKr4sS73otNoVAGCa9njRoBbxsa71tvavB8KT" target="_blank" rel="noopener noreferrer"><img src="/assets/giveaways/rare-four/herd-254.png" width="1024" height="1024" alt="White Ghost bull with engraved black horns and a black puffer against a silver gradient." loading="lazy"><span>HERD #254</span><small>Ghost ↗</small></a></li></ul>
+ <div class="rf-meter"><div class="rf-meter-heading"><div><span class="rf-kicker">Final entries</span><div><strong id="rf-entries">250</strong><span> / 250 entries</span></div></div><div class="rf-meta"><span><b id="rf-retained">25,000,000</b> BULLEN in complete batches</span><span><b id="rf-wallets">19</b> qualifying wallets</span></div></div></div>
  <section class="rf-final-awards" aria-labelledby="rf-awards-title">
   <h3 id="rf-awards-title">House-selected winners</h3>
   <dl>
@@ -203,16 +201,12 @@
    <div><dt>HERD #677 · Diamond Relic</dt><dd><a href="https://solscan.io/account/7DqWHcEeRD7ysbCmLqg4B3esV9HbkfCb889ANq3KWZe7">7DqWHcEeRD7ysbCmLqg4B3esV9HbkfCb889ANq3KWZe7</a></dd></div>
    <div><dt>HERD #254 · Ghost</dt><dd><a href="https://solscan.io/account/7DqWHcEeRD7ysbCmLqg4B3esV9HbkfCb889ANq3KWZe7">7DqWHcEeRD7ysbCmLqg4B3esV9HbkfCb889ANq3KWZe7</a></dd></div>
   </dl>
+  <p>All four HERDs were delivered in one Solana transaction. <a id="rf-delivery" href="https://solscan.io/tx/2BQ3m4ZpFfNbaLdndMaEAytKrWmDHD9aLeRSfTQztA7gZirwAjsPrkP1b8PxcSsMBwzKGTqYZEHbj4kFiKY3TR5i">View delivery receipt ↗</a></p>
   <p>The House manually selected the recipients from the closed entry list based on its assessment of which wallets belonged to individual participants.</p>
  </section>
  <details class="rf-details rf-closed-rules"><summary>Entry and selection rules</summary><div><p>Each full 100,000 qualifying BULLEN earned one entry. Entries closed at 250 across 19 qualifying wallets. The original entry rules described four entry-weighted draws. After entries closed, the House made the final selections.</p><p><a href="/assets/giveaways/rare-four/rules.json">Original entry rules ↗</a> · <a href="/rare-four-api/rules">Closing rules ↗</a></p></div></details>
  <details class="rf-details"><summary>Watch the giveaway film</summary><video controls muted playsinline preload="none" poster="/assets/giveaways/rare-four/poster.jpg" aria-label="The Rare Four silent giveaway film"><source src="/assets/giveaways/rare-four/rare-four.mp4" type="video/mp4"></video></details>
-</section>
-
-    <div id="campaigns" aria-live="polite">
- <section class="campaign-section" id="completed" aria-labelledby="completed-title">
-  <div class="section-head"><h2 id="completed-title">Completed</h2><span>Final awards &amp; public records</span></div>
-  <div class="campaign-grid" data-group="completed">
+</article>
 <article class="campaign h777 h777-completed" id="herd777" data-status="completed" aria-labelledby="h777-title">
  <div class="h777-archive-heading"><div><span class="status">Completed · 10 October 2026</span><h3 id="h777-title">HERD777.</h3><p>A Legendary from st33l. Four more original HERDs.<br>Five winning wallets.</p></div><dl class="h777-final-totals" aria-label="Final campaign totals"><div><dt>Qualifying buys</dt><dd>276.35M <small>BULLEN</small></dd></div><div><dt>Closing entries</dt><dd>40,374,759</dd></div><div><dt>Qualifying wallets</dt><dd>170</dd></div></dl></div>
  <div class="h777-winners" id="h777-winners" aria-labelledby="h777-awards-title">
@@ -270,7 +264,7 @@
           throw new Error('campaign authority schema mismatch');
         }
       } catch (error) {
-        root.insertAdjacentHTML('afterbegin', '<div class="empty">Other campaign records are temporarily unavailable. No draw or result state is inferred for unavailable campaigns. Completed HERD777 awards remain below.</div>');
+        root.insertAdjacentHTML('afterbegin', '<div class="empty">Other campaign records are temporarily unavailable. No draw or result state is inferred for unavailable campaigns. The Rare Four and HERD777 awards remain below.</div>');
         return;
       }
 
@@ -295,8 +289,7 @@
         return next;
       });
 
-      document.getElementById('activeCount').dataset.legacyCount = campaigns.filter((campaign) => campaign.status === 'active').length;
-      window.dispatchEvent(new Event('bullen-campaign-counts'));
+      document.getElementById('activeCount').textContent = campaigns.filter((campaign) => campaign.status === 'active').length;
       document.getElementById('mintProgress').textContent = minted === null ? '— / 650' : `${minted} / 650`;
       const carryover = authority.finalCarryover;
       document.getElementById('carryover').textContent = carryover
@@ -416,7 +409,6 @@
         </section>`);
       }
 
-      window.dispatchEvent(new Event('bullen-campaign-counts'));
       installGoldenJacket(authority);
 
       // Only update this campaign; preserve other cards, media playback and history.
@@ -446,8 +438,7 @@
             const previous = document.getElementById(`${previousGroup}-title`)?.closest('.campaign-section')?.querySelector('.campaign-grid');
             if (previous && !previous.querySelector('.campaign')) previous.innerHTML = '<div class="empty">No campaigns in this state.</div>';
           }
-          document.getElementById('activeCount').dataset.legacyCount = campaigns.filter((item) => item.status === 'active').length;
-          window.dispatchEvent(new Event('bullen-campaign-counts'));
+          document.getElementById('activeCount').textContent = campaigns.filter((item) => item.status === 'active').length;
         } finally { refreshingFollower = false; }
       };
       setInterval(refreshFollower, 30_000);

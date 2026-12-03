@@ -3,7 +3,7 @@
 
 .rf-entry-block{min-width:200px}.rf-buy{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:48px;margin-top:18px;padding:0 18px;background:var(--rf-gold);color:#0b0b0b;text-decoration:none;font:13px/1.4 var(--bullen-font-data);letter-spacing:1px;transition:background-color .18s ease}.rf-buy:hover{background:#e5cf99}.rf-buy span{font-size:20px;line-height:1}@media(max-width:700px){.rf-entry-block{width:100%}}@media(prefers-reduced-motion:reduce){.rf-buy{transition:none}}
 
-#rare-four:not([data-phase="manual-closed"]) .rf-final-awards { display: none; }
+#completed #rare-four { grid-column: 1 / -1; min-width: 0; margin: 0; }
 .rf-final-awards { margin: 30px 0; }
 .rf-final-awards dl { margin: 18px 0; }
 .rf-final-awards dl > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; padding: 12px 0; border-top: 1px solid #d4bb7b35; }
