@@ -24,7 +24,7 @@ fail=false;response={...response,rulesVersion:3,ready:true,phase:'sealed',seed:n
 await timers.shift()();
 assert.equal(element('rf-entries').textContent,'250');
 assert.equal(element('rare-four').dataset.phase,'manual-closed');
-assert.match(element('rf-phase').textContent,/manual draw pending/);
+assert.match(element('rf-phase').textContent,/Entries closed · final results/);
 assert.match(element('rf-status').textContent,/250 tickets are final/);
 const count=calls.length;
 await element('rf-form').listeners.submit({preventDefault(){}});

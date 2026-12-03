@@ -7,7 +7,7 @@ if(root){
  addEventListener('bullen-campaign-counts',counts);
  function paint(d){
   current=d;root.dataset.phase=d.selectionMode==='manual'?'manual-closed':d.phase;active=d.phase==='live'?1:0;counts();
-  $('phase').textContent=({'not-started':'Campaign preview · awaiting launch',live:'Open · buy + hold',sealed:'Entries closed · sealing the record','manual-closed':'Entries closed · manual draw pending',committed:'Entries closed · draw pending',drawn:'Draw complete · winning wallets',review:'Entries closed · verification review'})[root.dataset.phase];
+  $('phase').textContent=({'not-started':'Campaign preview · awaiting launch',live:'Open · buy + hold',sealed:'Entries closed · sealing the record','manual-closed':'Entries closed · final results',committed:'Entries closed · draw pending',drawn:'Draw complete · winning wallets',review:'Entries closed · verification review'})[root.dataset.phase];
   if(!d.ready){$('status').textContent=d.phase==='not-started'?'This campaign has not been activated yet. The opening snapshot and rules are fixed.':'Verifying all purchases since the opening snapshot. A partial total will not be shown.';return}
   $('retained').textContent=amount(d.progressRaw);$('entries').textContent=BigInt(d.totalEntries).toLocaleString('en-US');$('wallets').textContent=String(d.eligibleWallets);
   $('remaining').textContent=String(BigInt(d.totalEntries)>=250n?0n:250n-BigInt(d.totalEntries));
@@ -15,7 +15,7 @@ if(root){
   $('fill').style.width=percent+'%';$('progress').setAttribute('aria-valuenow',String(Math.min(250,Number(d.totalEntries))));$('progress').setAttribute('aria-valuetext',`${d.totalEntries} of 250 whole entries; ${amount(d.progressRaw)} BULLEN in complete batches`);
   if(d.selectionMode==='manual'){
    sequence++;controller?.abort();
-   $('status').textContent='All 250 tickets are final. The House will select the four winners manually.';
+   $('status').textContent='All 250 tickets are final.';
    return;
   }
   const stale=d.phase==='live'&&(d.catchingUp||Date.now()-d.observedAt>300000);
