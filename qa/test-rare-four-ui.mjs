@@ -19,3 +19,14 @@ response={...response,campaign:'rare-four-25m',retainedRaw:'200000000000',progre
 response={...response,entries:'0',countedRaw:'91778154056'};await element('rf-form').listeners.submit({preventDefault(){}});assert.match(element('rf-result').textContent,/0 entries.*91,778.154056.*8,221.845944 more/);
 fail=true;await element('rf-form').listeners.submit({preventDefault(){}});assert.match(element('rf-result').textContent,/could not be verified/);assert.equal(element('rf-form button').disabled,false);assert(calls.every(x=>x.startsWith('/rare-four-api/')));
 console.log('PASS rare-four UI: live one-token sell reduces progress/entries and increases remaining; outage preserves that lower total; campaign isolation, counts, input and lookup controls pass.');
+
+fail=false;response={...response,rulesVersion:3,ready:true,phase:'manual-closed',selectionMode:'manual',totalEntries:'250',eligibleWallets:19,progressRaw:'25000000000000',retainedRaw:'25000000000000',closedAt:response.observedAt,winners:[]};
+await timers.shift()();
+assert.equal(element('rf-entries').textContent,'250');
+assert.equal(element('rare-four').dataset.phase,'manual-closed');
+assert.match(element('rf-phase').textContent,/manual draw pending/);
+assert.match(element('rf-status').textContent,/250 tickets are final/);
+const count=calls.length;
+await element('rf-form').listeners.submit({preventDefault(){}});
+assert.equal(calls.length,count);
+assert.equal(timers.length,0);
