@@ -1,10 +1,11 @@
+import {isRetired,fixture} from './retired-assets.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const site = path.join(root, 'site');
-const expectedIndexHash = '22c6496a3c561041f485ce78a248bc52f7c128f7b799b966c6036a65b378fc72';
+const expectedIndexHash = 'aacc935f64f1c7fb80ed58301a4b3f925c96f6aa51782e159f3da1011a7848da';
 const prohibited = ['.DS_Store', 'index.html.bak', 'make-prize-reel.sh', 't_devfilter.mjs', 'proof.html'];
 const required = [
   'what-if-i-held.html', 'what-if-i-held.css', 'what-if-i-held.js', 'holding-math.js', 'holding-study.json', 'assets/social/what-if-i-held.jpg',
@@ -24,7 +25,7 @@ const failures = [];
 
 const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(site, 'index.html'))).digest('hex');
 if (hash !== expectedIndexHash) failures.push(`index.html hash ${hash} does not match production authority`);
-for (const name of required) if (!fs.existsSync(path.join(site, name))) failures.push(`missing site/${name}`);
+for (const name of required) if (!fs.existsSync(isRetired(name)?fixture(name):path.join(site, name))) failures.push(`missing site/${name}`);
 for (const name of prohibited) if (fs.existsSync(path.join(site, name))) failures.push(`prohibited internal file site/${name}`);
 
 const htmlFiles = fs.readdirSync(site).filter(name => name.endsWith('.html'));

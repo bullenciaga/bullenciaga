@@ -612,7 +612,6 @@
   }
   function mountPassport(items, label = 'From this wallet’s collection') {
     register(items);
-    document.querySelectorAll('[data-passport-studio]').forEach(button => { button.onclick = () => openStudio({items,label}); });
     document.querySelectorAll('[data-studio-piece]').forEach(button => { button.onclick = () => openStudio({items,label,selectedKey:button.dataset.studioPiece}); });
   }
   window.addEventListener('storage', event => {

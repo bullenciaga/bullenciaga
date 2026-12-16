@@ -1,3 +1,4 @@
+import {isRetired,fixture} from './retired-assets.mjs';
 // Isolated browser QA. No wallet connection, signature, quote or trade.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -11,7 +12,7 @@ const server = createServer(async (req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
   const file = path.resolve(root, 'site', '.' + (pathname === '/thedrop' ? '/thedrop.html' : pathname));
   if (!file.startsWith(path.join(root, 'site') + '/')) return res.writeHead(403).end();
-  try { res.setHeader('content-type', ({ '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml' })[path.extname(file)] || 'application/octet-stream'); res.end(await fs.readFile(file)); }
+  try { res.setHeader('content-type', ({ '.html':'text/html', '.js':'text/javascript', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml' })[path.extname(file)] || 'application/octet-stream'); res.end(await fs.readFile(isRetired(path.basename(file))?fixture(path.basename(file)):file)); }
   catch { res.writeHead(404).end(); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

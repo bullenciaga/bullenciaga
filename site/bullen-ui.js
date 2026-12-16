@@ -34,7 +34,7 @@
     if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
     url.hash = '';
     if (prefetched.has(url.href)) return;
-    if (!/^\/$|\.html$|^\/(?:objects|giveaways|stats|tape|chart|curve|refer|thedrop|patchnotes|lock|ledger|passport|rooms)\/?$/i.test(url.pathname)) return;
+    if (!/^\/$|\.html$|^\/(?:objects|giveaways|stats|tape|chart|refer|patchnotes|lock|rooms)\/?$/i.test(url.pathname)) return;
     prefetched.add(url.href);
     const hint = document.createElement('link');
     hint.rel = 'prefetch';

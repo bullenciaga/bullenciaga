@@ -1,8 +1,9 @@
+import {isRetired,fixture} from './retired-assets.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const html = fs.readFileSync(new URL('../site/thedrop.html', import.meta.url), 'utf8');
+const html = fs.readFileSync(fixture('thedrop.html'), 'utf8');
 const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)[1];
 const nodes = new Map();
 function element() {

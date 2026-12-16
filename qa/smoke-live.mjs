@@ -48,12 +48,13 @@ const pageChecks = [
   ...(smokePhase === 'post-release' ? [['/multiplier', /<title>The BULLEN multiplier · BULLENCIAGA<\/title>/i]] : []),
   ['/flywheel', /<title>The House in motion · BULLENCIAGA<\/title>/i],
 ];
+const retiredPaths = new Set(['/curve','/ledger','/passport','/thedrop']);
 const effectivePageChecks = smokePhase === 'preflight'
   // Preflight proves the currently deployed release. Pages introduced by the
   // candidate cannot exist until after promotion, so require them only in the
   // post-release smoke test.
-  ? pageChecks.filter(([path]) => !['/world', '/what-if-i-held', '/deepdive', '/dev', '/access', '/buy', '/giveaways', '/tape', '/patchnotes', '/patchnotes-001', '/patchnotes-002', '/lock', '/ledger', '/passport', '/flywheel'].includes(path))
-  : pageChecks;
+  ? pageChecks.filter(([path]) => !retiredPaths.has(path) && !['/world', '/what-if-i-held', '/deepdive', '/dev', '/access', '/buy', '/giveaways', '/tape', '/patchnotes', '/patchnotes-001', '/patchnotes-002', '/lock', '/ledger', '/passport', '/flywheel'].includes(path))
+  : pageChecks.filter(([path])=>!retiredPaths.has(path));
 
 const apiChecks = [
   ['/supply', (body) => Number.isFinite(Number(body.circulatingSupply)) && typeof body.workerVersion === 'string'],
@@ -183,13 +184,14 @@ if (smokePhase === 'post-release') {
     assert.equal(response.headers.get('location'),'https://ondisplay.app/','Legacy preview must open only the canonical app');
     console.log(`redirect smoke: ok ${path} -> ON DISPLAY.`);
   }
-  for (const path of ['/proof', '/proof.html']) {
+  for(const path of ['/thedrop','/unlock']) await fetchChecked(path,async response=>{assert.equal(response.headers.get('x-robots-tag'),'noindex')},410);
+  for (const [path, destination] of [['/proof','/lock'],['/proof.html','/lock'],['/curve','/lock'],['/passport','/objects'],['/ledger','/patchnotes']]) {
     const { response, url } = await fetchRedirectChecked(path);
     const location = response.headers.get('location');
     assert(location, `${url} redirect omitted its Location header`);
     const target = new URL(location, url);
     assert.equal(target.origin, baseUrl.origin, `${url} redirects away from the canonical website`);
-    assert.equal(target.pathname, '/curve', `${url} does not redirect to /curve`);
+    assert.equal(target.pathname, destination, `${url} does not redirect to ${destination}`);
     console.log(`redirect smoke: ok ${url.pathname} -> ${target.pathname}`);
   }
 }

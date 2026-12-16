@@ -1,3 +1,4 @@
+import {isRetired,fixture} from './retired-assets.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -10,7 +11,7 @@ const pages = {
 };
 
 for (const [name, className] of Object.entries(pages)) {
-  const html = fs.readFileSync(path.join(root, 'site', name), 'utf8');
+  const html = fs.readFileSync(isRetired(name)?fixture(name):path.join(root, 'site', name), 'utf8');
   if (!html.includes('href="/market-surfaces.css')) {
     throw new Error(`${name} is missing the shared market stylesheet`);
   }
