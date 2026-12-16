@@ -1,5 +1,5 @@
-/proof    /curve    301
-/proof.html    /curve    301
+/proof    /lock    301
+/proof.html    /lock    301
 /chat    https://x.com/i/chat/group_join/g2079947463767597560/NNFND61lWl    302
 /x    https://x.com/bullenciagahq    302
 /tg    https://t.me/bullenciaga    302
@@ -26,6 +26,8 @@
 /graph https://bullenciaga.com/chart 302
 /burns https://bullenciaga.com/chart#mcap/all 302
 /events https://bullenciaga.com/supply/history 302
-/unlock    https://bullenciaga.com/thedrop    302
 /tickets https://bullenciaga.com/ticket-comp-open.json 302
 /coingecko https://www.coingecko.com/en/coins/bullen 302
+/ledger    /patchnotes    301
+/passport    /objects    301
+/curve    /lock    301

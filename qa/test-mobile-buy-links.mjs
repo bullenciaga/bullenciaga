@@ -1,9 +1,10 @@
+import {isRetired,fixture} from './retired-assets.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
 const site = new URL('../site/', import.meta.url);
-const read = name => fs.readFileSync(new URL(name, site), 'utf8');
+const read = name => fs.readFileSync(isRetired(name)?fixture(name):new URL(name, site), 'utf8');
 const mint = 'BULLENxRbvuwjo4DLBKBbh23cNQ4ZbpDeQKuoVXL7exN';
 const sol = 'So11111111111111111111111111111111111111112';
 const expected = `https://jup.ag/swap?buy=${mint}&sell=${sol}`;

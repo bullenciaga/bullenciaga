@@ -1,3 +1,4 @@
+import {fixture} from './retired-assets.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -69,8 +70,11 @@ dispatch('touchstart',button); assert.equal(mode(),'pointer');
 context.disposeFocus(); assert.equal(listeners.size,0); assert.equal(frames.size,0);
 
 let documents = 0;
-for (const name of fs.readdirSync(site).filter(name => name.endsWith('.html'))) {
-  const html = read(name);
+const published=fs.readdirSync(site).filter(name=>name.endsWith('.html'));
+const retired=['thedrop.html','ledger.html','passport.html','curve.html'];
+assert.equal(published.length,29);
+for(const name of [...published,...retired]){
+  const html=retired.includes(name)?fs.readFileSync(fixture(name),'utf8'):read(name);
   assert.equal((html.match(/href="\/bullen-focus\.css"/g)||[]).length,1,`${name}: shared focus CSS`);
   assert.equal((html.match(/src="\/bullen-focus\.js"/g)||[]).length,1,`${name}: shared policy`);
   assert.equal((html.match(/href="\/bullen-layout\.css"/g)||[]).length,1,`${name}: shared responsive text layout`);

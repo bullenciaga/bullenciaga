@@ -1,3 +1,4 @@
+import {isRetired,fixture} from './retired-assets.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -12,7 +13,7 @@ const publicPages = [
 const failures = [];
 
 for (const name of [...publicPages, 'referrals.html']) {
-  const source = fs.readFileSync(path.join(site, name), 'utf8');
+  const source = fs.readFileSync(isRetired(name)?fixture(name):path.join(site, name), 'utf8');
   if (!source.includes('href="/bullen-ui.css"')) failures.push(`${name}: shared visual tokens missing`);
   if (!source.includes('src="/bullen-ui.js"')) failures.push(`${name}: shared shell/accessibility helper missing`);
   if (/<button(?![^>]*\btype=)[^>]*>/i.test(source)) failures.push(`${name}: button without an explicit type`);
@@ -39,12 +40,12 @@ const headerData = fs.readFileSync(path.join(root, 'qa/header-data.mjs'), 'utf8'
 const headerJs = fs.readFileSync(path.join(site, 'bullen-header.js'), 'utf8');
 const headerCss = fs.readFileSync(path.join(site, 'bullen-header.css'), 'utf8');
 for (const name of fs.readdirSync(site).filter(name => name.endsWith('.html'))) {
-  const source = fs.readFileSync(path.join(site, name), 'utf8');
+  const source = fs.readFileSync(isRetired(name)?fixture(name):path.join(site, name), 'utf8');
   if (!source.includes('data-bullen-header=""') || !source.includes('src="/bullen-header.js"') || !source.includes('href="/bullen-header.css"')) failures.push(`${name}: shared navigation missing`);
 }
 if (!headerData.includes("['goods','world','platform','flywheel']")) failures.push('featured destinations are out of approved order');
-if (!headerData.includes("['The House',['bullensaga','objects','patchnotes','lock','ledger','whitepaper']]")) failures.push('House directory is incomplete');
-if (!headerData.includes("['Community',['tfr','giveaways','thedrop','refer','passport','rooms']]")) failures.push('community directory is incomplete');
+if (!headerData.includes("['The House',['bullensaga','objects','patchnotes','whitepaper']]")) failures.push('House directory is incomplete');
+if (!headerData.includes("['Community',['tfr','rooms','refer','giveaways']]")) failures.push('community directory is incomplete');
 for (const required of ['closePanels(true)', "event.key !== 'Escape'", "button.setAttribute('aria-expanded','true')", 'shell.contains(document.activeElement)']) {
   if (!headerJs.includes(required)) failures.push(`shared navigation interaction missing: ${required}`);
 }
@@ -220,7 +221,7 @@ if (!giveaways.includes('Collective unlock targets') || !giveaways.includes("cam
 if (!giveaways.includes('safePrizeVideo') || !giveaways.includes('playsinline') || !giveaways.includes('campaign.prizes.alt')) failures.push('giveaways page does not render accessible trusted campaign video');
 if (!giveaways.includes("campaign.layout === 'wide'") || !giveaways.includes('.sort((a, b) =>')) failures.push('giveaways page does not preserve campaign priority and wide-card layout');
 
-const curve = fs.readFileSync(path.join(site, 'curve.html'), 'utf8');
+const curve = fs.readFileSync(fixture('curve.html'), 'utf8');
 if (!curve.includes('.wrap') || !curve.includes('max-width:900px')) failures.push('curve.html: record suite width drifted');
 if (!curve.includes('font-size:clamp(21px,5.2vw,29px)') || !curve.includes('font-weight:400')) failures.push('curve.html: record suite heading typography drifted');
 if (!curve.includes('Public burn ledger') || !curve.includes('ledgerMetrics')) failures.push('curve.html: merged Proof ledger is missing');
@@ -230,15 +231,17 @@ if (curve.includes('<br class="wide">') || curve.includes('br.wide')) failures.p
 
 const redirects = fs.readFileSync(path.join(site, '_redirects'), 'utf8');
 if (/^\/lock\s/m.test(redirects)) failures.push('_redirects: /lock must use Cloudflare clean-URL asset routing, not a competing redirect');
-if (/^\/(?:ledger|passport)\s/m.test(redirects)) failures.push('_redirects: clean House intelligence URLs must not compete with Cloudflare asset routing');
-if (!/^\/proof\s+\/curve\s+301$/m.test(redirects) || !/^\/proof\.html\s+\/curve\s+301$/m.test(redirects)) failures.push('Proof URLs do not permanently redirect to Curve');
+for (const [from,to] of [['ledger','patchnotes'],['passport','objects'],['curve','lock']]) {
+  if (!redirects.split('\n').some(line=>line.trim().split(/\s+/).join(' ')===`/${from} /${to} 301`)) failures.push(`Retired route ${from} needs a permanent destination`);
+}
+if (!/^\/proof\s+\/lock\s+301$/m.test(redirects) || !/^\/proof\.html\s+\/lock\s+301$/m.test(redirects)) failures.push('Proof URLs do not permanently redirect to Burn Reserve');
 if (fs.existsSync(path.join(site, 'proof.html'))) failures.push('retired standalone Proof asset still exists');
 
 const objectsCss = fs.readFileSync(path.join(site, 'objects.css'), 'utf8');
 if (objectsCss.includes('.objects-hero::before')) failures.push('House Objects retains the transient decorative ring behind its hero');
 
 for (const name of ['chart.html', 'refer.html', 'thedrop.html']) {
-  const source = fs.readFileSync(path.join(site, name), 'utf8').replace(/<!-- BULLEN_SHELL_START[\s\S]*?<!-- BULLEN_SHELL_END -->/, '');
+  const source = fs.readFileSync(isRetired(name)?fixture(name):path.join(site, name), 'utf8').replace(/<!-- BULLEN_SHELL_START[\s\S]*?<!-- BULLEN_SHELL_END -->/, '');
   if (/class=["'][^"']*\b(?:back|brand)\b[^"']*["'][^>]*href=["']\/["']/i.test(source)) failures.push(`${name}: redundant in-page home link remains`);
 }
 

@@ -1,8 +1,9 @@
+import {isRetired,fixture} from './retired-assets.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const read = name => fs.readFileSync(new URL('../site/' + name, import.meta.url), 'utf8');
+const read = name => fs.readFileSync(isRetired(name)?fixture(name):new URL('../site/' + name, import.meta.url), 'utf8');
 const script = read('thedrop-buy.js');
 const html = read('thedrop.html');
 const mint = 'BULLENxRbvuwjo4DLBKBbh23cNQ4ZbpDeQKuoVXL7exN';

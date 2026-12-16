@@ -1,3 +1,4 @@
+import {isRetired,fixture} from './retired-assets.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,7 +30,7 @@ const pages = new Map([
 const references = new Set();
 
 for (const [page, icon] of pages) {
-  const html = fs.readFileSync(path.join(site, page), 'utf8');
+  const html = fs.readFileSync(isRetired(page)?fixture(page):path.join(site, page), 'utf8');
   const href = `/favicons/${icon}`;
   assert.match(
     html,
@@ -38,7 +39,7 @@ for (const [page, icon] of pages) {
   );
   references.add(href);
 
-  const svg = fs.readFileSync(path.join(site, 'favicons', icon), 'utf8');
+  const svg = fs.readFileSync(isRetired('favicons/'+icon)?fixture('favicons/'+icon):path.join(site, 'favicons', icon), 'utf8');
   assert.match(svg, /^<svg\b/);
   assert.match(svg, /viewBox="0 0 64 64"/);
   assert.match(svg, /fill="#050505"/);

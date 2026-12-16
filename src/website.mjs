@@ -98,6 +98,16 @@ const iphoneNavigation = `<style data-bullen-navigation>
 const website = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // Retired links never forward wallet addresses, invite codes or tracking parameters.
+    if (/^\/(?:thedrop|unlock)(?:\.html)?(?:\/|$)/i.test(url.pathname) ||
+        /^\/(?:thedrop-buy\.js|wallet-passport\.js|ledger-preview\.json|house-ledger\.js|house-intelligence\.css)$/i.test(url.pathname)) {
+      return new Response(null, {status:410,headers:{'X-Robots-Tag':'noindex','Cache-Control':'public, max-age=3600'}});
+    }
+    const retired = /^\/(curve|ledger|passport|proof)(?:\.html)?\/?$/i.exec(url.pathname);
+    if (retired) {
+      const replacement = {curve:'/lock',proof:'/lock',ledger:'/patchnotes',passport:'/objects'}[retired[1].toLowerCase()];
+      return new Response(null,{status:301,headers:{Location:new URL(replacement,url.origin).href,'Referrer-Policy':'no-referrer'}});
+    }
     if (['/deepdive.js', '/deepdive.css', '/deepdive-snapshot.json', '/holding-study.json',
          '/what-if-i-held.js', '/what-if-i-held.css', '/holding-math.js'].includes(url.pathname)) {
       return new Response(null, {status:410, headers:{'X-Robots-Tag':'noindex', 'Cache-Control':'public, max-age=3600'}});

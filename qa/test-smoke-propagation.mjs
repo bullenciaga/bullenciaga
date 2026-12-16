@@ -16,7 +16,8 @@ const fixture = `
     }
     if (['/deepdive','/what-if-i-held'].includes(pathname)) return new Response('<title>Analytics retired — BULLENCIAGA</title>',{status:410,headers:{'content-type':'text/html'}});
     if (['/access','/access/','/access.html','/platform','/platform/','/platform.html'].includes(pathname)) return new Response(null,{status:308,headers:{location:'https://ondisplay.app/'}});
-    if (['/proof','/proof.html'].includes(pathname)) return new Response(null,{status:301,headers:{location:'/curve'}});
+    if (['/thedrop','/unlock'].includes(pathname))return new Response(null,{status:410,headers:{'X-Robots-Tag':'noindex'}});
+    if (['/proof','/proof.html','/curve','/passport','/ledger'].includes(pathname)) return new Response(null,{status:301,headers:{location:({'/ledger':'/patchnotes','/passport':'/objects'})[pathname]||'/lock'}});
     if (pathname === '/buy') {
       buyCalls++;
       if(mode === 'redirect-permanent' || buyCalls === 1) return new Response(null,{status:302,headers:{location:'https://pump.fun/coin/BULLENxRbvuwjo4DLBKBbh23cNQ4ZbpDeQKuoVXL7exN'}});

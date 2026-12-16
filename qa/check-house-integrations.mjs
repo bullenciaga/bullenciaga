@@ -1,10 +1,11 @@
+import {isRetired,fixture} from './retired-assets.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const site = path.join(root, 'site');
-const read = name => fs.readFileSync(path.join(site, name), 'utf8');
+const read = name => fs.readFileSync(isRetired(name)?fixture(name):path.join(site, name), 'utf8');
 
 const index = read('index.html');
 const stats = read('stats.html');

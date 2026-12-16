@@ -156,3 +156,5 @@ html[data-focus-navigation="keyboard"] .record-picker summary:focus-visible{outl
 .record--007 .record-film-status{padding:16px;margin:0;color:#ead9aa;font:12px/1.8 'Space Mono',monospace}
 .record--007 .record-film-status[hidden]{display:none}
 @media(max-width:420px){.record--007 .record-film-play>span{padding:13px 15px;gap:10px}.record--007 .record-film-play b{font-size:10px}}
+
+.archive-context{color:var(--record-muted);font-size:12px;line-height:1.55;margin:12px 0 0}

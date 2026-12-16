@@ -1,5 +1,5 @@
-<!-- version: 2.2 -->
-<!-- date: 14 November 2026 -->
+<!-- version: 2.3 -->
+<!-- date: 16 December 2026 -->
 <!-- This is the complete public copy. scripts/build-whitepaper.py renders it directly.
 Each horizontal rule starts a page; page headings supply PDF bookmarks.
 Images resolve from the canonical BULLENSAGA site collectible assets. -->
@@ -15,7 +15,7 @@ BULLENCIAGA connects the Token-2022 $BULLEN asset with collectible art, numbered
 | Status | Systems |
 | --- | --- |
 | Live | $BULLEN, the HERD, Signet and Cufflinks claims, automatic House Key awards and the private Salon. |
-| Live | Wallet Passport, Living Ledger, market and supply tools, The Drop, referrals and community services. |
+| Live | Market and supply tools, referrals and community services. |
 | Open during development | BULLENSAGA preorders, Founding Records, one-time contributions and monthly support. |
 | In production / future scope | The game, physical rewards and later product phases. Funding milestones are not release dates. |
 
@@ -61,7 +61,7 @@ Tier one executed on August 11, 2026, destroying 12,500,000 $BULLEN. The later s
 
 The reserve is held in Jupiter Lock between release cycles. Current tranche amounts, hard-cliff dates and escrow links are published on the live lock page. Transfers or relocking are custody events; they do not themselves destroy tokens.
 
-[Current locks](https://bullenciaga.com/lock) · [Supply history](https://bullenciaga.com/curve) · [Burn proof](https://bullenciaga.com/supply/proof)
+[Current locks](https://bullenciaga.com/lock) · [Supply history](https://bullenciaga.com/supply/history) · [Burn proof](https://bullenciaga.com/supply/proof)
 
 ---
 
@@ -89,7 +89,7 @@ A complete 1,000-piece HERD public run can commit 250,000,000 $BULLEN. Across 25
 
 That ceiling is not a forecast or a guaranteed minimum. Preorder and manual object awards consume the same numbered stock without creating a 100,000-token deposit. A HERD claim funded through a preorder giveaway remains part of the HERD route, not an extra claim outside its cap. Other confirmed discretionary burns or payment-funded buybacks are tracked by their own actual records.
 
-[Live supply and collectible activity](https://bullenciaga.com/stats) · [Living Ledger](https://bullenciaga.com/ledger)
+[Live supply and collectible activity](https://bullenciaga.com/stats)
 
 ---
 
@@ -116,7 +116,7 @@ House Objects and Founding Records are companion collectibles. They do not rewri
 
 A Signet plus Cufflinks in the same wallet can qualify for the earned Key under the rules on page 06. The Key is a separate transferable asset. Salon access is checked against current Key ownership.
 
-[HERD gallery](https://bullenciaga.com/#gallery) · [Wallet Passport](https://bullenciaga.com/passport) · [House Objects](https://bullenciaga.com/objects)
+[HERD gallery](https://bullenciaga.com/#gallery) · [House Objects](https://bullenciaga.com/objects)
 
 ---
 
@@ -218,18 +218,8 @@ These are cumulative funding landmarks, not five separate budgets or guaranteed 
 ---
 
 # 09 / PARTICIPATION
-## The Drop and referrals
-> Published eligibility, actual fee funding and records that can be checked.
-
-### The Drop
-
-The Drop is a **2.5 SOL** draw funded by a share of actual creator fees from qualifying buys. Its progress follows funding, not a countdown. Each completed **0.25 SOL** of qualifying House-pool buys earns an entry; small buys accumulate. Pool fees count toward buy size, but network, router and wallet fees do not.
-
-Sales consume the newest purchase batches first. Touching a completed batch removes its entry; touching unfinished progress discards it. Later buys create fresh entries rather than restoring broken batches. Sales do not subtract fees already in the pot.
-
-Before a draw, a public finalized eligibility snapshot is recorded ahead of the selection seed. The draw page explains the qualification rules, funding state and verification path. Buying a token does not guarantee a prize, and the funding bar does not promise when the next draw will happen.
-
-[The Drop: rules and current draw](https://bullenciaga.com/thedrop)
+## Referrals and giveaways
+> How to register a referral and check the record of a giveaway.
 
 ### Referral records
 
@@ -243,7 +233,7 @@ Three qualifying referred public HERD mints earn the referrer a custom 1-of-1 un
 
 ### Giveaways
 
-Published giveaways have their own eligibility and closing rules. Giveaway activity, referral qualification and Drop entries are not interchangeable balances. The records show the relevant event and outcome for each programme.
+Published giveaways have their own eligibility and closing rules. Referral rewards and giveaway entries are tracked separately. The records show the relevant event and outcome for each programme.
 
 [Giveaway records](https://bullenciaga.com/giveaways)
 
@@ -255,12 +245,9 @@ Published giveaways have their own eligibility and closing rules. Giveaway activ
 
 | Tool | What it helps verify |
 | --- | --- |
-| [Wallet Passport](https://bullenciaga.com/passport) | Public wallet holdings, collectibles and relevant status. |
-| [Living Ledger](https://bullenciaga.com/ledger) | Public market, supply, custody and collectible activity with source links. |
 | [Stats](https://bullenciaga.com/stats) | Market and supply figures, mints and House Object commitment records. |
 | [Chart](https://bullenciaga.com/chart) | Market history with relevant confirmed burns, mints and published commitment events. |
 | [The Tape](https://bullenciaga.com/tape) | Recent activity and transaction links, subject to data arrival and confirmation. |
-| [Burn Curve](https://bullenciaga.com/curve) | Sampled token supply and confirmed burn transactions. |
 | [Live Locks](https://bullenciaga.com/lock) | Current escrow tranches, hard cliffs, on-chain verification and indicative USD values. |
 | [Public Registrar](https://bullensaga.com/registrar) | Public BULLENSAGA and House collectible records. |
 
@@ -270,7 +257,7 @@ A price estimate is not a redemption value. A pending payment is not revenue rec
 
 RPC, market and indexing services can update at different times. For a specific transaction, the finalized on-chain record and its exact signature are the relevant evidence. For order terms, use the edition and payment terms attached to that order.
 
-The public Registrar and public Living Ledger are reader-facing tools. They do not expose a customer's private receipt or the operator's administration ledger.
+The public Registrar keeps customer receipts and administrative records private.
 
 [Latest published changes](https://bullenciaga.com/patchnotes) · [Supply endpoint](https://bullenciaga.com/supply)
 
@@ -341,8 +328,8 @@ Founding Records: [FnbDXuPxcy87y451eYimMTDrrPqoFRMVi4ctAu73XVkD](https://solscan
 
 - **Token identity and supply:** [the $BULLEN mint](https://solscan.io/token/BULLENxRbvuwjo4DLBKBbh23cNQ4ZbpDeQKuoVXL7exN), [live supply](https://bullenciaga.com/supply) and [signed burn proof](https://bullenciaga.com/supply/proof).
 - **Custody:** [current Jupiter locks and tranche links](https://bullenciaga.com/lock).
-- **Ownership and access:** [House Objects](https://bullenciaga.com/objects), [Wallet Passport](https://bullenciaga.com/passport) and [Inner Rooms](https://bullenciaga.com/rooms).
-- **Participation:** [The Drop](https://bullenciaga.com/thedrop), [referrals](https://bullenciaga.com/refer) and [giveaway records](https://bullenciaga.com/giveaways).
+- **Ownership and access:** [House Objects](https://bullenciaga.com/objects) and [Inner Rooms](https://bullenciaga.com/rooms).
+- **Participation:** [Referrals](https://bullenciaga.com/refer) and [giveaway records](https://bullenciaga.com/giveaways).
 - **The game and payments:** [BULLENSAGA](https://bullensaga.com/), [preorder editions](https://bullensaga.com/preorder), [funding](https://bullensaga.com/funding) and [support terms](https://bullensaga.com/funding/terms).
 
 ### Risks and limits
