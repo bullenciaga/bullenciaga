@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 const fixture = `
   import fs from 'node:fs';
   import assert from 'node:assert/strict';
+  let unlockCalls=0, proofCalls=0;
   let recordCalls = 0, cssCalls = 0, buyCalls = 0, retiredCalls = 0;
   const mode = process.env.PROPAGATION_FIXTURE;
   globalThis.fetch = async input => {
@@ -16,6 +17,8 @@ const fixture = `
     }
     if (['/deepdive','/what-if-i-held'].includes(pathname)) return new Response('<title>Analytics retired — BULLENCIAGA</title>',{status:410,headers:{'content-type':'text/html'}});
     if (['/access','/access/','/access.html','/platform','/platform/','/platform.html'].includes(pathname)) return new Response(null,{status:308,headers:{location:'https://ondisplay.app/'}});
+    if(pathname==='/unlock' && (++unlockCalls===1 || mode==='unlock-stale'))return new Response(null,{status:302,headers:{location:'/thedrop?prior=1'}});
+    if(pathname==='/proof' && (++proofCalls===1 || mode==='proof-stale'))return new Response(null,{status:301,headers:{location:'/curve?prior=1'}});
     if (['/thedrop','/unlock'].includes(pathname))return new Response(null,{status:410,headers:{'X-Robots-Tag':'noindex'}});
     if (['/proof','/proof.html','/curve','/passport','/ledger'].includes(pathname)) return new Response(null,{status:301,headers:{location:({'/ledger':'/patchnotes','/passport':'/objects'})[pathname]||'/lock'}});
     if (pathname === '/buy') {
@@ -35,7 +38,11 @@ const fixture = `
   };
   let failure;
   try { await import(${JSON.stringify(new URL('./smoke-live.mjs', import.meta.url).href)}); } catch(error) { failure = error; }
-  if (mode === 'retirement-permanent') {
+  if(mode==='unlock-stale'){
+    assert.match(failure.message,/HTTP 302/);assert.equal(unlockCalls,3);
+  }else if(mode==='proof-stale'){
+    assert.match(failure.message,/Previous burn destination/);assert.equal(proofCalls,3);
+  }else if (mode === 'retirement-permanent') {
     assert(failure, 'A retired dashboard returning 200 must fail the release');
     assert.match(failure.message, /HTTP 200/);
     assert.equal(retiredCalls, 3);
@@ -49,13 +56,13 @@ const fixture = `
     assert.equal(recordCalls, 3, 'Failure must be bounded by max attempts');
   } else {
     assert.equal(failure, undefined, failure?.message);
-    assert.equal(retiredCalls, 2);
+    assert.equal(retiredCalls, 2);assert.equal(unlockCalls,2);assert.equal(proofCalls,2);
     assert.equal(buyCalls, 2, 'Previous buy redirect must be retried');
     assert.equal(recordCalls, 2, 'Stale HTTP 200 HTML must be retried');
     assert.equal(cssCalls, 2, 'Stale HTTP 200 CSS must be retried');
   }
 `;
-for (const mode of ['recover', 'permanent', 'redirect-permanent', 'retirement-permanent']) {
+for (const mode of ['recover', 'permanent', 'redirect-permanent', 'retirement-permanent','unlock-stale','proof-stale']) {
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', fixture], {
     encoding: 'utf8', timeout: 15_000,
     env: { ...process.env, PROPAGATION_FIXTURE: mode, SMOKE_BASE_URL: 'https://fixture.invalid',

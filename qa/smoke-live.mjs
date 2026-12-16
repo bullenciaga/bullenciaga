@@ -93,7 +93,10 @@ async function fetchChecked(path, validateResponse, expectedStatus = null) {
       const priorBuyRedirect = path === '/buy' && response.status === 302 &&
         (response.headers.get('location') || '').startsWith('https://pump.fun/coin/BULLENxRbvuwjo4DLBKBbh23cNQ4ZbpDeQKuoVXL7exN');
       const previousDashboard = expectedStatus === 410 && response.status === 200;
-      shouldRetry = retryableStatuses.has(response.status) || priorBuyRedirect || previousDashboard;
+      // A stale alias is never followed or accepted as a retired endpoint.
+      const priorUnlock = path === '/unlock' && response.status === 302 &&
+        new URL(response.headers.get('location') || '', url).pathname === '/thedrop';
+      shouldRetry = retryableStatuses.has(response.status) || priorBuyRedirect || priorUnlock || previousDashboard;
     } catch (error) {
       lastError = error;
     }
@@ -119,7 +122,12 @@ async function fetchRedirectChecked(path, expectedStatus = 301) {
         headers: { 'user-agent': 'bullenciaga-release-smoke/1' },
         signal: AbortSignal.timeout(45_000),
       });
-      if (response.status === expectedStatus) return { response, url };
+      if (response.status === expectedStatus) {
+        const previousProof = ['/proof','/proof.html'].includes(path) &&
+          new URL(response.headers.get('location') || '', url).pathname === '/curve';
+        if (previousProof) throw Error('Previous burn destination still served');
+        return { response, url };
+      }
       lastError = new Error(`${url} returned HTTP ${response.status} instead of ${expectedStatus}`);
     } catch (error) {
       lastError = error;
