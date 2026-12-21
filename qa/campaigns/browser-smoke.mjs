@@ -9,13 +9,26 @@ try{
   const context=await browser.newContext({viewport:{width:1440,height:1050},deviceScaleFactor:1});
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   const capture=async name=>{await page.screenshot({path:`${out}/${name}.png`,fullPage:!name.includes('mobile')});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${name}: horizontal overflow`);};
-  await page.goto(base+'/campaigns');await page.getByRole('heading',{name:'Good company. Better odds.'}).waitFor();await page.locator('.hero-art img').evaluate(img=>img.decode());await capture('public-desktop');
-  await page.goto(base+'/campaigns/preview');await page.getByRole('heading',{name:'A little House favour.'}).waitFor();await page.locator('.detail-image').evaluate(img=>img.decode());await capture('campaign-desktop');
-  await page.setViewportSize({width:390,height:844});await capture('campaign-mobile');await page.getByRole('button',{name:/Put your name in the room/}).click();await page.getByRole('button',{name:'Claim entries',exact:true}).first().click();assert.match(await page.locator('#toast').innerText(),/preview/);
-  await page.setViewportSize({width:1440,height:1050});await page.goto(base+'/campaigns/admin');await page.locator('input[name=key]').fill(ownerKey);await page.getByRole('button',{name:'Open the studio'}).click();await page.getByRole('heading',{name:'Participation, by design.'}).waitFor();await capture('studio-overview');
+  await page.goto(base+'/campaigns');await page.getByRole('heading',{name:'Campaigns',exact:true}).waitFor();await page.locator('.campaign-tile img').first().evaluate(img=>img.decode());await capture('public-desktop');
+  await page.goto(base+'/campaigns/preview');await page.getByRole('heading',{name:'The Guest Pass'}).waitFor();await page.locator('.detail-image').evaluate(img=>img.decode());await capture('campaign-desktop');
+  await page.setViewportSize({width:390,height:844});await capture('campaign-mobile');const writes=[];
+  page.on('request',req=>{if(req.method()!=='GET'&&new URL(page.url()).pathname==='/campaigns/preview')writes.push(req.url());});
+  for(const id of ['x_follow','ondisplay','telegram','discord_join','visit','question']){
+    await page.locator('[data-expand="'+id+'"]').click();await page.locator('[data-try="'+id+'"]').click();
+  }
+  assert.equal(await page.locator('#tried').textContent(),'20 / 20 points');
+  await page.locator('#reset-demo').click();assert.equal(await page.locator('#tried').textContent(),'0 / 20 points');assert.deepEqual(writes,[]);
+  await page.setViewportSize({width:1440,height:1050});await page.goto(base+'/campaigns/admin');await page.locator('input[name=key]').fill(ownerKey);await page.getByRole('button',{name:'Open the studio'}).click();await page.locator('#new-campaign').waitFor();await page.getByRole('heading',{name:'Campaign studio'}).waitFor();await capture('studio-overview');
   await page.getByRole('button',{name:'Use this template'}).first().click();await page.locator('input[name=title]').fill('Browser acceptance invitation');await page.locator('input[name=slug]').fill('browser-acceptance');
   const start=new Date(Date.now()-3600000);await page.locator('input[name=startsAt]').fill(new Date(start-start.getTimezoneOffset()*60000).toISOString().slice(0,16));
   await page.locator('textarea[name=rules]').fill('This is a local test only. Free participation. Only approved entries count. No real prizes are awarded. The fixture tests our full entry flow.');await page.locator('textarea[name=eligibility]').fill('Local automated browser test participants only.');await page.locator('textarea[name=privacy]').fill('Local fixture data stays in an in-memory SQLite database and is destroyed at shutdown.');
+  await page.locator('[name=prize-name]').fill('Local fixture prize');
+  await page.locator('#draft-preview').click();await page.getByText('Private draft · unsaved changes included').waitFor();
+  await page.locator('#rules-dialog .dialog-close').click();
+  await page.locator('#add-like').click();const last=page.locator('.editor-action').last();
+  await last.locator('[name=target]').fill('https://x.com/house/status/123456789?ref=abc');
+  assert.equal(await last.locator('[name=targetId]').inputValue(),'123456789');
+  await last.locator('.remove-action').click();
   await capture('studio-builder');await page.getByRole('button',{name:'Save draft'}).click();await page.getByRole('button',{name:'Publish campaign'}).waitFor();await page.getByRole('button',{name:'Publish campaign'}).click();await page.getByRole('button',{name:'Pause entries'}).waitFor();
   await page.getByRole('button',{name:'Entry review',exact:true}).click();await page.getByRole('heading',{name:'All clear here.'}).waitFor();await capture('studio-review');
   // A generated fixture wallet exercises real challenge signing. No user wallet

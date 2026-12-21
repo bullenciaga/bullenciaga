@@ -131,3 +131,33 @@ local('wallet linking preserves existing entrant and refuses a wallet owned by a
   const other=await h.user('other-identity');c=await h.request('/wallet/challenge',{method:'POST',cookie:other.cookie,data:{wallet:w.address}});v=await h.request('/wallet/verify',{method:'POST',cookie:other.cookie,data:{id:c.value.id,signature:w.sign(c.value.message)}});assert.equal(v.value.error,'IDENTITY_IN_USE');
 });
 local('template rules cannot be accidentally published',async h=>{const r=await h.request('/admin/campaigns',{method:'POST',admin:true,data:campaign({rules:'Draft — replace all campaign terms before publishing this invitation.'})});const p=await h.request(`/admin/campaigns/${r.value.id}/status`,{method:'POST',admin:true,data:{status:'live',revision:1}});assert.equal(p.value.error,'DRAFT_RULES');});
+
+local('on display. points require a verified account from the configured service and award once',async h=>{
+  const action={type:'ondisplay',id:'account',mode:'account',points:5,frequency:'once'};
+  assert.throws(()=>validateCampaign(campaign({actions:[{...action,frequency:'daily'}]})));
+  assert.throws(()=>validateCampaign(campaign({actions:[action,{...action,id:'second'}]})));
+  h.env.CAMPAIGNS_AUTH_URL='https://abcdefghijklmnopqrst.supabase.co';
+  h.env.CAMPAIGNS_AUTH_PUBLISHABLE_KEY='sb_publishable_test_key';
+  const c=await publish(h,campaign({actions:[action]})),u=await h.user();
+  await join(h,c,u);
+  assert.equal((await claim(h,c,u,'account','claimed@example.test')).value.error,'ACCOUNT_REQUIRED');
+  h.ledger.store.identify('email','abcdefghijklmnopqrst.supabase.co:12345678-1234-4234-8234-123456789012','t…@example.test',u.id);
+  const result=await claim(h,c,u,'account');
+  assert.equal(result.value.points,5);assert.equal(result.value.status,'approved');
+  assert.equal((await claim(h,c,u,'account')).value.duplicate,true);
+  const entry=h.ledger.store.one("SELECT evidence,proof FROM entries WHERE user_id=?",u.id);
+  assert.equal(entry.evidence,'');assert.equal(JSON.parse(entry.proof).method,'verified-account');
+});
+local('placeholder prize blocks publication independently of rules',async h=>{
+  const r=await h.request('/admin/campaigns',{method:'POST',admin:true,data:campaign({prizes:[{name:'Prize to be announced'}]})});
+  assert.equal(r.status,201);
+  const live=await h.request('/admin/campaigns/'+r.value.id+'/status',{method:'POST',admin:true,data:{status:'live',revision:1}});
+  assert.equal(live.value.error,'PRIZE_REQUIRED');
+  assert.equal((await h.request('/campaigns')).value.campaigns.length,0);
+});
+test('a pasted X like URL resolves one post, rejects repeats and incorrect IDs',()=>{
+  const like={id:'post',type:'x_like',mode:'api',frequency:'once',target:'https://x.com/house/status/1234567890123456789?s=20',points:2};
+  assert.equal(validateCampaign(campaign({actions:[like]})).actions[0].targetId,'1234567890123456789');
+  assert.throws(()=>validateCampaign(campaign({actions:[like,{...like,id:'same',mode:'review'}]})));
+  assert.throws(()=>validateCampaign(campaign({actions:[{...like,targetId:'123'}]})));
+});
