@@ -153,3 +153,39 @@ button.quiet:focus-visible,.text-link:focus-visible{outline-offset:1px}
   .masthead .button{padding:9px 12px;font-size:12px}
 }
 @media(max-width:365px){.wordmark{font-size:14px}.masthead .button{font-size:11px;padding:8px}.theme-toggle{width:35px;height:35px}.action-summary{gap:9px;padding:12px}.studio-main .sticky-save .button{font-size:12px;padding:9px}}
+
+/* Collectible prizes */
+.pass-intro .pass-kicker{display:flex;align-items:center;gap:12px;margin:6px 0 21px;font-size:12px;font-weight:600;letter-spacing:.11em;text-transform:uppercase}
+.pass-kicker span{font-size:11px;letter-spacing:.03em;text-transform:none;padding:5px 10px;border:1px solid var(--line);border-radius:80px;color:var(--muted)}
+.pass-intro h1{margin-top:0}
+.herd-prizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pass-intro .herd-prizes{margin:31px 0 23px}
+.prize-card{border:1px solid var(--line);border-radius:9px;overflow:hidden;padding:0;cursor:zoom-in;background:var(--white);text-align:left;color:var(--ink);min-width:0}
+.prize-card:hover{border-color:var(--muted)}
+.prize-card:focus-visible{outline-offset:2px}
+.prize-card span{display:flex;align-items:center;justify-content:space-between;font-size:clamp(12px,1vw,15px);padding:14px 12px;font-weight:600;letter-spacing:-.02em}
+.prize-card svg{color:var(--muted)}
+.herd-prizes img,.campaign-tile .herd-prizes img,.mini-preview .herd-prizes img{display:block;width:100%;height:auto;min-height:0;aspect-ratio:1;object-fit:contain}
+.herd-prizes.compact{gap:2px}
+.pass-intro .pass-date{font-size:14px}
+.pass-intro .text-link{margin-top:6px}
+.prize-inspector{padding:0;width:min(94vw,580px,calc(92svh - 160px));min-width:min(86vw,310px);max-width:95vw;max-height:95svh}
+.prize-inspector>img{width:100%;height:auto;display:block}
+.prize-bar,.prize-nav{display:flex;justify-content:space-between;align-items:center;padding:6px 18px;font-size:13px;color:var(--muted)}
+.prize-bar button{font:26px/1 Arial,sans-serif;min-width:40px;height:40px}
+.prize-inspector .prize-info{padding:17px 18px 12px}
+.prize-inspector .prize-info h2{margin:0;font-size:24px}
+.prize-inspector .prize-info p{margin:6px 0 0;font-size:13px}
+.prize-nav{padding-bottom:16px;gap:10px}
+.prize-nav .button{flex:1;min-height:40px;font-size:13px;padding:8px}
+@media(max-width:980px){
+  .herd-prizes{gap:6px}
+  .prize-card span{font-size:11px;padding:12px 6px;justify-content:center}
+  .prize-card svg{display:none}
+}
+@media(max-width:760px){
+  .pass-intro .herd-prizes{margin:18px 0 12px}
+  .pass-intro .pass-kicker{margin:0 0 11px;font-size:11px}
+  .pass-intro .pass-date{font-size:13px}
+}
+@media(max-width:760px){.editor-action-top>div button{min-width:40px;min-height:40px}.editor-action-top .action-toggle{width:100%}}

@@ -10,7 +10,13 @@ try{
   const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   const capture=async name=>{await page.screenshot({path:`${out}/${name}.png`,fullPage:!name.includes('mobile')});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${name}: horizontal overflow`);};
   await page.goto(base+'/campaigns');await page.getByRole('heading',{name:'Campaigns',exact:true}).waitFor();await page.locator('.campaign-tile img').first().evaluate(img=>img.decode());await capture('public-desktop');
-  await page.goto(base+'/campaigns/preview');await page.getByRole('heading',{name:'The Guest Pass'}).waitFor();await page.locator('.detail-image').evaluate(img=>img.decode());await capture('campaign-desktop');
+  await page.goto(base+'/campaigns/preview');await page.getByRole('heading',{name:'The Guest Pass'}).waitFor();await page.locator('.prize-card img').evaluateAll(images=>Promise.all(images.map(i=>i.decode())));
+  assert.equal(await page.locator('.prize-card').count(),3);
+  await page.getByRole('button',{name:'View HERD #349'}).click();
+  await page.getByRole('heading',{name:'HERD #349'}).waitFor();
+  await page.getByRole('button',{name:'Next →'}).click();await page.getByRole('heading',{name:'HERD #759'}).waitFor();
+  await page.keyboard.press('ArrowRight');await page.getByRole('heading',{name:'HERD #445'}).waitFor();
+  await page.keyboard.press('Escape');await page.locator('.prize-inspector').waitFor({state:'detached'});await capture('campaign-desktop');
   await page.setViewportSize({width:390,height:844});await capture('campaign-mobile');const writes=[];
   page.on('request',req=>{if(req.method()!=='GET'&&new URL(page.url()).pathname==='/campaigns/preview')writes.push(req.url());});
   for(const id of ['x_follow','ondisplay','telegram','discord_join','visit','question']){

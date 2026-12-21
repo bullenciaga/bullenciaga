@@ -20,7 +20,50 @@ export const sample={id:'sample',slug:'a-little-house-favour',title:'A little Ho
 
 function accountLabel(){const b=$('#account-button');b.textContent=me.authenticated?'Your account':'Sign in';}
 function statusFor(c){if(c.status==='live'&&Date.parse(c.startsAt)>Date.now())return 'upcoming';if(c.status==='live'&&Date.parse(c.endsAt)<=Date.now())return 'ended';return c.status;}
-function tile(c){return `<a class="campaign-tile" href="/campaigns/${esc(c.slug)}"><img loading="lazy" src="${esc(c.cover)}" alt="${esc(c.title)} campaign artwork"><div class="tile-copy">${badge(statusFor(c))}<h3>${esc(c.title)}</h3><p>${esc(c.prizes.map(p=>p.name).join(' · '))}</p><p>Until ${esc(date(c.endsAt,c.timeZone))} · ${esc(c.timeZone)}</p></div></a>`;}
+const guestPrizes = [
+  {name:'HERD #349',description:'Grey bull · Lacquer horns · Black cap',color:'Seafoam Teal'},
+  {name:'HERD #759',description:'Ghost bull · White horns · Double Brown branding',color:'Black'},
+  {name:'HERD #445',description:'Magenta bull · White horns · Black hoodie',color:'Butter Yellow'}
+];
+function prizeArt(prize){
+  const piece=guestPrizes.find(x=>x.name===prize.name);
+  return piece && {...piece,src:'/assets/giveaways/guest-pass/herd-'+piece.name.slice(6)+'.webp'};
+}
+export function prizeStrip(prizes,compact=false){
+  const pieces=prizes.map(prizeArt);
+  if(!pieces.length||pieces.some(x=>!x))return '';
+  return `<div class="herd-prizes${compact?' compact':''}">${pieces.map(piece=>{
+    const img=`<img src="${piece.src}" alt="${piece.name}, ${piece.description}, ${piece.color} background" width="1024" height="1024">`;
+    return compact?img:`<button type="button" class="prize-card" data-piece="${piece.name}" aria-label="View ${piece.name}" aria-haspopup="dialog">${img}<span>${piece.name}<svg width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5" aria-hidden="true"><path d="M2 7V2h5m2 0h5v5M2 9v5h5m2 0h5V9"/></svg></span></button>`;
+  }).join('')}</div>`;
+}
+function showPiece(button){
+  const names=[...button.closest('.herd-prizes').querySelectorAll('[data-piece]')].map(b=>b.dataset.piece);
+  const items=names.map(name=>prizeArt({name}));
+  let at=names.indexOf(button.dataset.piece);
+  if(at<0||items.some(x=>!x))return;
+  const dialog=document.createElement('dialog');
+  dialog.className='prize-inspector';
+  dialog.setAttribute('aria-label','View prizes');
+  dialog.innerHTML=`<div class="prize-bar"><span></span><button type="button" class="quiet" aria-label="Close prize viewer" autofocus>×</button></div><img width="1024" height="1024" alt=""><div class="prize-info" aria-live="polite"><h2></h2><p></p></div><div class="prize-nav"><button type="button" class="button light" data-dir="-1">← Previous</button><button type="button" class="button light" data-dir="1">Next →</button></div>`;
+  const paint=()=>{
+    const x=items[at],img=$('img',dialog);
+    img.alt=x.name+' on '+x.color;img.src=x.src;
+    $('h2',dialog).textContent=x.name;
+    $('p',dialog).textContent=x.description;
+    $('.prize-bar span',dialog).textContent=`Prize ${at+1} of ${items.length}`;
+    $('.prize-nav',dialog).hidden=items.length<2;
+  };
+  function move(delta){at=(at+items.length+delta)%items.length;paint();}
+  dialog.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();move(e.key==='ArrowRight'?1:-1);}});
+  dialog.querySelectorAll('[data-dir]').forEach(b=>b.onclick=()=>move(Number(b.dataset.dir)));
+  $('.prize-bar button',dialog).onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>{dialog.remove();button.focus({preventScroll:true});},{once:true});
+  document.body.append(dialog);paint();dialog.showModal();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-piece]');if(b)showPiece(b);});
+
+function tile(c){return `<a class="campaign-tile" href="/campaigns/${esc(c.slug)}">${prizeStrip(c.prizes,true)||`<img loading="lazy" src="${esc(c.cover)}" alt="${esc(c.title)} campaign artwork">`}<div class="tile-copy">${badge(statusFor(c))}<h3>${esc(c.title)}</h3><p>${esc(c.prizes.map(p=>p.name).join(' · '))}</p><p>Until ${esc(date(c.endsAt,c.timeZone))} · ${esc(c.timeZone)}</p></div></a>`;}
 const passActions=[
   ['x_follow','Follow @bullenciagahq on X',5,'review','Follow the House on X. Submit your handle for review when entries open.'],
   ['ondisplay','Create an on display. account',5,'account','Confirm your email with a one-time code. An existing on display. account counts too.'],
@@ -50,8 +93,13 @@ function renderDemo(){
   document.title='The Guest Pass · Giveaway preview — BULLENCIAGA';
   if(demo){$('#account-button').textContent='How it works';$('#account-button').onclick=explainDemo;}
   app.innerHTML=`<div class="page demo-page"><div class="detail-layout">
-    <section class="pass-intro"><div class="pass-cover"><img class="detail-image" src="${sample.cover}" alt="The House bull seated between two models wearing BULLENCIAGA"><span class="photo-tag">Giveaway preview</span></div>
-    <h1>The Guest Pass</h1><p>Try the entry steps for our next giveaway. The prize and dates are still to come.</p><button class="text-link" id="open-rules">How entries work <span aria-hidden="true">↗</span></button></section>
+    <section class="pass-intro">
+      <div class="pass-kicker">Flash giveaway <span>Preview</span></div>
+      <h1>The Guest Pass</h1>
+      <p>Three HERD collectibles. Three winners. Each winner receives one piece.</p>
+      ${prizeStrip(guestPrizes)}
+      <p class="pass-date">Entries haven’t opened yet. Dates to come.</p>
+      <button class="text-link" id="open-rules">How entries work <span aria-hidden="true">↗</span></button></section>
     <section class="entry-panel"><div class="demo-header"><div class="section-top"><h2>Ways to enter</h2><button class="text-link" id="reset-demo">Reset</button></div>
     <div class="meter-text"><span id="completed"></span><strong aria-live="polite" id="tried"></strong></div><progress aria-label="Example points" max="${total}" value="0"></progress></div>
     ${passActions.map(a=>`<div class="action-row"><button class="action-summary" aria-expanded="false" data-expand="${a.id}" aria-controls="panel-${a.id}"><span class="action-icon">${symbol(a.type)}</span><span class="action-name"><strong>${a.label}</strong><small>${modeLabel(a)}</small></span><span class="action-points">+${a.points}</span></button><div class="action-body" id="panel-${a.id}" hidden><p>${a.instructions}</p><button class="button" data-try="${a.id}">Try this step</button></div></div>`).join('')}
@@ -101,7 +149,7 @@ function renderAction(a){
 }
 function renderDetail(){
   const c=campaign,status=statusFor(c),joined=progress?.member,open=status==='live';
-  app.innerHTML=`<div class="page">${demo?'<div class="demo-strip">EXAMPLE ONLY · No active prize, no saved entries. Create your own campaign in the owner studio.</div>':''}<div class="breadcrumb"><a href="/campaigns">Campaigns</a><span>/</span><span>${esc(c.title)}</span></div><div class="detail-layout"><section><img class="detail-image" src="${esc(c.cover)}" alt="${esc(c.title)} campaign artwork"><div class="detail-copy">${badge(demo?'example':status)}<h1>${esc(c.title)}</h1><p>${esc(c.description)}</p><div class="prize-list">${c.prizes.map((p,i)=>`<div class="prize-row"><b>${String(i+1).padStart(2,'0')}</b><div><h3>${esc(p.name)}${p.quantity>1?' × '+p.quantity:''}</h3><p>${esc(p.description)}</p></div></div>`).join('')}</div><div class="details-meta"><p>Opens ${esc(date(c.startsAt,c.timeZone))}<br>Closes ${esc(date(c.endsAt,c.timeZone))}<br>${esc(c.timeZone)}</p><p>${esc(c.eligibility)}</p><p><button class="text-link" id="open-rules">Campaign rules & privacy ↗</button></p>${c.commitment?`<p>Draw seed committed at publication.<br><span class="proof">${esc(c.commitment)}</span></p>`:''}</div>${c.draw?`<div class="notice"><h3>The draw is complete.</h3>${c.draw.winners.map(w=>`<div class="draw-winner"><strong>${esc(w.prize)}</strong>Entrant ${esc(w.participant)}<br>Draw position ${w.rank}</div>`).join('')}<button class="button light" id="public-proof">Download draw proof ↗</button></div>`:''}</div></section><section class="entry-panel"><div class="panel-top"><p class="eyebrow">Your progress</p><h2>Ways to enter</h2><div class="stat-grid"><div><strong>${fmt(progress?.stats.points)}</strong><small>Your entries</small></div><div><strong>${fmt(progress?.stats.pending)}</strong><small>In review</small></div><div><strong>${fmt(c.stats.entrants)}</strong><small>Entrants</small></div></div></div><div class="join-box">${demo?'<p>Try opening the actions below. This example never saves claims.</p>':!open?`<p>${status==='upcoming'?'Entries open soon.':status==='paused'?'The organizer has paused this campaign.':'This campaign is no longer accepting entries.'}</p>`:!me.authenticated?'<p>Sign in once to keep your entries together. Use email, a connected social account or a wallet message signature. No payment is required.</p><button class="button" id="join-signin">Sign in to take part ↗</button>':!joined?`<p>Your account is ready. Read the rules and confirm you meet the requirements.</p><label class="field">Prize contact (optional)<input id="prize-contact" maxlength="200" placeholder="Email or social handle"><small>Used only to contact you about this campaign, not for marketing.</small></label><label class="check-label"><input type="checkbox" id="consent"><span>I meet the eligibility requirements and agree to the <button class="text-link" id="consent-rules">rules and privacy notice</button>.</span></label><button class="button" id="join-campaign">Join the campaign ↗</button>`:joined.disqualified?'<p>This entrant has been excluded. Contact the organizer if you believe this is a mistake.</p>':'<p>You’re in. Choose your actions below. Each approved point is one entry in the draw.</p>'}</div><div>${c.actions.map(renderAction).join('')}</div>${c.referral.enabled?`<div class="referral-box"><p class="eyebrow">Referrals</p><h3>Invite a friend</h3><p>Earn ${c.referral.points} entries per qualifying friend, up to ${c.referral.cap} friends. They must complete a platform check, confirmed newsletter opt-in or organizer-approved action. Visits, free entries and fixed-answer checks alone do not count.</p>${joined&&!joined.disqualified?`<input readonly aria-label="Your referral link" value="${esc(location.origin+'/campaigns/'+c.slug+'?ref='+joined.code)}"><button class="button light" id="copy-referral">Copy invitation ↗</button>`:'<small>Your personal invitation link appears after you join.</small>'}</div>`:''}</section></div></div>`;
+  app.innerHTML=`<div class="page">${demo?'<div class="demo-strip">EXAMPLE ONLY · No active prize, no saved entries. Create your own campaign in the owner studio.</div>':''}<div class="breadcrumb"><a href="/campaigns">Campaigns</a><span>/</span><span>${esc(c.title)}</span></div><div class="detail-layout"><section>${prizeStrip(c.prizes)||`<img class="detail-image" src="${esc(c.cover)}" alt="${esc(c.title)} campaign artwork">`}<div class="detail-copy">${badge(demo?'example':status)}<h1>${esc(c.title)}</h1><p>${esc(c.description)}</p><div class="prize-list">${c.prizes.map((p,i)=>`<div class="prize-row"><b>${String(i+1).padStart(2,'0')}</b><div><h3>${esc(p.name)}${p.quantity>1?' × '+p.quantity:''}</h3><p>${esc(p.description)}</p></div></div>`).join('')}</div><div class="details-meta"><p>Opens ${esc(date(c.startsAt,c.timeZone))}<br>Closes ${esc(date(c.endsAt,c.timeZone))}<br>${esc(c.timeZone)}</p><p>${esc(c.eligibility)}</p><p><button class="text-link" id="open-rules">Campaign rules & privacy ↗</button></p>${c.commitment?`<p>Draw seed committed at publication.<br><span class="proof">${esc(c.commitment)}</span></p>`:''}</div>${c.draw?`<div class="notice"><h3>The draw is complete.</h3>${c.draw.winners.map(w=>`<div class="draw-winner"><strong>${esc(w.prize)}</strong>Entrant ${esc(w.participant)}<br>Draw position ${w.rank}</div>`).join('')}<button class="button light" id="public-proof">Download draw proof ↗</button></div>`:''}</div></section><section class="entry-panel"><div class="panel-top"><p class="eyebrow">Your progress</p><h2>Ways to enter</h2><div class="stat-grid"><div><strong>${fmt(progress?.stats.points)}</strong><small>Your entries</small></div><div><strong>${fmt(progress?.stats.pending)}</strong><small>In review</small></div><div><strong>${fmt(c.stats.entrants)}</strong><small>Entrants</small></div></div></div><div class="join-box">${demo?'<p>Try opening the actions below. This example never saves claims.</p>':!open?`<p>${status==='upcoming'?'Entries open soon.':status==='paused'?'The organizer has paused this campaign.':'This campaign is no longer accepting entries.'}</p>`:!me.authenticated?'<p>Sign in once to keep your entries together. Use email, a connected social account or a wallet message signature. No payment is required.</p><button class="button" id="join-signin">Sign in to take part ↗</button>':!joined?`<p>Your account is ready. Read the rules and confirm you meet the requirements.</p><label class="field">Prize contact (optional)<input id="prize-contact" maxlength="200" placeholder="Email or social handle"><small>Used only to contact you about this campaign, not for marketing.</small></label><label class="check-label"><input type="checkbox" id="consent"><span>I meet the eligibility requirements and agree to the <button class="text-link" id="consent-rules">rules and privacy notice</button>.</span></label><button class="button" id="join-campaign">Join the campaign ↗</button>`:joined.disqualified?'<p>This entrant has been excluded. Contact the organizer if you believe this is a mistake.</p>':'<p>You’re in. Choose your actions below. Each approved point is one entry in the draw.</p>'}</div><div>${c.actions.map(renderAction).join('')}</div>${c.referral.enabled?`<div class="referral-box"><p class="eyebrow">Referrals</p><h3>Invite a friend</h3><p>Earn ${c.referral.points} entries per qualifying friend, up to ${c.referral.cap} friends. They must complete a platform check, confirmed newsletter opt-in or organizer-approved action. Visits, free entries and fixed-answer checks alone do not count.</p>${joined&&!joined.disqualified?`<input readonly aria-label="Your referral link" value="${esc(location.origin+'/campaigns/'+c.slug+'?ref='+joined.code)}"><button class="button light" id="copy-referral">Copy invitation ↗</button>`:'<small>Your personal invitation link appears after you join.</small>'}</div>`:''}</section></div></div>`;
   $('#open-rules').onclick=showRules;$('#consent-rules')?.addEventListener('click',showRules);$('#join-signin')?.addEventListener('click',showAccount);
   $('#join-campaign')?.addEventListener('click',e=>busy(e.currentTarget,async()=>{if(!$('#consent').checked)throw new Error('Read and accept the rules to join.');const ref=getRef(c.slug);await api(`/campaigns/${c.slug}/join`,{method:'POST',data:{accepted:true,revision:c.revision,ref,contact:$('#prize-contact')?.value||''}});await loadDetail();toast('You’re in. Choose your first action.');}));
   document.querySelectorAll('[data-expand]').forEach(b=>b.onclick=()=>{const panel=document.querySelector(`[data-action-body="${b.dataset.expand}"]`);panel.hidden=!panel.hidden;b.setAttribute('aria-expanded',String(!panel.hidden));});
