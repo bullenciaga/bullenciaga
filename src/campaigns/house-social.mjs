@@ -24,7 +24,7 @@ export async function houseBot(env,op,extra={}) {
   try {
     r=await env.CONTROL_AUTH.fetch(new Request('https://rpc-proxy.internal/rpc/campaigns/telegram',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,...extra}),
-      redirect:'error',signal:AbortSignal.timeout(18000)
+      redirect:'manual',signal:AbortSignal.timeout(18000)
     }));
     v=await r.json();
   } catch{return unavailable();}
