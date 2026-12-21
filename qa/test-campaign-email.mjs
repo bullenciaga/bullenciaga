@@ -8,7 +8,7 @@ const address='person@example.test',code='11112222',subject='12345678-1234-4234-
 const authResult=(email=address)=>({access_token:'fixture-access-not-real',refresh_token:'fixture-refresh-not-real',user:{id:subject,email,email_confirmed_at:'2026-01-01T00:00:00Z'}});
 function provider(calls=[]){return async(url,options)=>{
   assert(url.startsWith(authEnv.CAMPAIGNS_AUTH_URL+'/auth/v1/'));
-  assert.equal(options.redirect,'error');assert.equal(options.headers.apikey,authEnv.CAMPAIGNS_AUTH_PUBLISHABLE_KEY);
+  assert.equal(options.redirect,'manual');assert.equal(options.headers.apikey,authEnv.CAMPAIGNS_AUTH_PUBLISHABLE_KEY);
   const path=new URL(url).pathname,body=options.body?JSON.parse(options.body):null;calls.push({url,options,path,body});
   if(path.endsWith('/otp'))return Response.json({});
   if(path.endsWith('/verify'))return body.token===code?Response.json(authResult(body.email)):Response.json({message:'sensitive provider detail'},{status:401});

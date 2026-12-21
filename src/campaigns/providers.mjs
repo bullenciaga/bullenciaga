@@ -27,7 +27,7 @@ export async function unseal(value, env, context) {
 // Fixed provider URLs only. Entrant URLs are parsed as IDs, never fetched.
 export async function providerJSON(url, options={}, fetcher=fetch) {
   let response;
-  try { response=await fetcher(url,{...options,redirect:'error',signal:AbortSignal.timeout(12000)}); }
+  try { response=await fetcher(url,{...options,redirect:'manual',signal:AbortSignal.timeout(12000)}); }
   catch { fail('PROVIDER_UNAVAILABLE','The platform did not respond. No points were changed; try again later.',503); }
   if(response.status===401) fail('RECONNECT','Reconnect your social account to continue.',401);
   if(response.status===429) fail('PROVIDER_LIMIT','The platform is limiting checks. No points were changed; try again later.',429);
@@ -117,7 +117,7 @@ export async function verifyAction(action, identity, token, evidence, campaign, 
     verified=!!(!result.errors?.length&&post?.id===id&&post?.author_id===identity.subject && post.referenced_tweets?.some(r=>r.id===action.targetId && r.type===(action.type==='x_reply'?'replied_to':'quoted')) && Number.isFinite(created) && created>=Math.max(Date.parse(campaign.startsAt),action.addedAt?Date.parse(action.addedAt):0) && created<Date.parse(campaign.endsAt) && (action.frequency!=='daily' || periodFor(action,campaign,created)===periodFor(action,campaign,now)));
     key=`x:${id}`;
   }else if(action.type==='discord_join'){
-    let response;try{response=await fetcher(`https://discord.com/api/v10/users/@me/guilds/${action.targetId}/member`,{headers:{Authorization:`Bearer ${token}`},redirect:'error',signal:AbortSignal.timeout(12000)});}catch{fail('PROVIDER_UNAVAILABLE','Discord did not respond. Try again later.',503);}
+    let response;try{response=await fetcher(`https://discord.com/api/v10/users/@me/guilds/${action.targetId}/member`,{headers:{Authorization:`Bearer ${token}`},redirect:'manual',signal:AbortSignal.timeout(12000)});}catch{fail('PROVIDER_UNAVAILABLE','Discord did not respond. Try again later.',503);}
     if(response.status===404)return {verified:false,key:''};
     const result=await providerJSON('https://discord.com/api/v10/users/@me',{},()=>Promise.resolve(response));
     verified=result.user?.id===identity.subject && result.pending!==true;

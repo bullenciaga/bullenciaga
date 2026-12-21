@@ -19,7 +19,7 @@ async function authRequest(path, payload, env, fetcher) {
   let response;
   try {
     response = await fetcher(`${env.CAMPAIGNS_AUTH_URL}/auth/v1/${path}`, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(12000),
       headers: { apikey: env.CAMPAIGNS_AUTH_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
@@ -50,7 +50,7 @@ export async function verifyEmailCode(email, code, env, fetcher = fetch) {
   // revoke its refresh token locally; never sign out the user's other devices.
   if (typeof data.access_token === 'string') {
     try { await fetcher(`${env.CAMPAIGNS_AUTH_URL}/auth/v1/logout?scope=local`, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8000),
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8000),
       headers: { apikey: env.CAMPAIGNS_AUTH_PUBLISHABLE_KEY, Authorization: `Bearer ${data.access_token}` },
     }); } catch { /* No token is retained even when provider cleanup is offline. */ }
   }

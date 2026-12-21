@@ -268,3 +268,38 @@ test('X quotes require the submitted ID, correct parent, author and bonus window
     assert.equal(await check(bad),false);
   }
 });
+
+local('existing X, Discord and Telegram members earn once per action regardless of join date',async h=>{
+  xReady(h);
+  Object.assign(h.env,{CAMPAIGNS_DISCORD_CLIENT_ID:'fixture-client',CAMPAIGNS_DISCORD_CLIENT_SECRET:'fixture-secret'});
+  const auth=h.env.CONTROL_AUTH.fetch;
+  h.env.CONTROL_AUTH.fetch=async req=>{
+    if(!req.url.endsWith('/campaigns/telegram'))return auth(req);
+    return Response.json({ok:true,bot:'bullenciagabot',group:'bullenciaga',ticket:'gp_'+'a'.repeat(24)+'_'+'b'.repeat(24),verified:true,subject:'431'});
+  };
+  const u=await h.user();
+  const accounts=[['x','231'],['discord','331'],['telegram','431']];
+  for(const [provider,subject] of accounts){
+    h.ledger.store.identify(provider,subject,'Existing user',u.id);
+    if(provider==='telegram')continue;
+    const tokens=await seal({application:h.env.CAMPAIGNS_X_CLIENT_ID,access:'fixture-only',expiresAt:Date.now()+3600000},h.env,provider+':'+subject+':'+u.id);
+    h.ledger.store.run('UPDATE identities SET tokens=? WHERE provider=? AND subject=?',tokens,provider,subject);
+  }
+  const doc=await publish(h,campaign({actions:[houseFollow,{type:'discord_join',mode:'api',id:'discord',points:3,target:'https://discord.gg/example',targetId:'145'},{type:'telegram',mode:'bot',id:'tg',points:3}]}));
+  await join(h,doc,u);
+  const old=globalThis.fetch;
+  try{
+    globalThis.fetch=async url=>{
+      if(url.includes('connection_status'))return Response.json({data:{id:'2118971614633037824',connection_status:['following']}});
+      if(url.includes('guilds/145/member'))return Response.json({user:{id:'331'},joined_at:'2019-01-01T00:00:00Z',pending:false});
+      throw Error('Unexpected request');
+    };
+    const ch=await h.request('/campaigns/'+doc.slug+'/actions/tg/challenge',{method:'POST',cookie:u.cookie,data:{}});
+    for(const [id,points] of [['hq',5],['discord',3],['tg',3]]){
+      const send=()=>h.request('/campaigns/'+doc.slug+'/actions/'+id+'/claim',{method:'POST',cookie:u.cookie,data:{challenge:ch.value.id,code:'431.'+'c'.repeat(24)}});
+      assert.equal((await send()).value.points,points);
+      assert.equal((await send()).value.duplicate,true);
+    }
+    assert.equal(h.ledger.store.stats(doc.id,u.id).points,11);
+  }finally{globalThis.fetch=old;}
+});
