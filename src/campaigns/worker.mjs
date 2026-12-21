@@ -160,7 +160,14 @@ export class CampaignLedger {
     if(existing && existing.status!=='rejected')return json({id:existing.id,status:existing.status,duplicate:true});
     let evidence=string(data.evidence||'',3000,'evidence',false);
     let status='approved',proof={method:a.mode},proofKey=null,instagram=null,challengeID=null;
-    if(a.mode==='review'){if(evidence.length<5)fail('EVIDENCE_REQUIRED','Provide a post link, proof link or a useful description for review.');status='pending';}
+    if(a.mode==='account'){
+      if(!emailConfigured(this.env))fail('NOT_CONFIGURED','Account verification is unavailable.',503);
+      const identity=s.one("SELECT subject FROM identities WHERE provider='email' AND user_id=?",user);
+      const prefix=new URL(this.env.CAMPAIGNS_AUTH_URL).hostname+':';
+      if(!identity?.subject?.startsWith(prefix)||!/^[a-f0-9-]{36}$/i.test(identity.subject.slice(prefix.length)))
+        fail('ACCOUNT_REQUIRED','Verify your on display. email before claiming these points.',409);
+      evidence='';proof={method:'verified-account',checkedAt:now};
+    }else if(a.mode==='review'){if(evidence.length<5)fail('EVIDENCE_REQUIRED','Provide a post link, proof link or a useful description for review.');status='pending';}
     else if(a.mode==='visit'){
       const v=s.one('SELECT started_at FROM visits WHERE campaign_id=? AND user_id=? AND action_id=? AND period=?',c.id,user,a.id,period);
       if(!v || now-v.started_at<5000)fail('VISIT_FIRST','Open the page first, then return to record your visit.',409);
@@ -335,6 +342,8 @@ export class CampaignLedger {
         if(data.status==='live'){
           if(fresh.doc.rules.length<40 || fresh.doc.eligibility.length<10 || fresh.doc.privacy.length<30)fail('RULES_REQUIRED','Add campaign rules, eligibility and a privacy notice before publishing.');
           if([fresh.doc.rules,fresh.doc.eligibility,fresh.doc.privacy].some(text=>/^draft\b/i.test(text.trim())))fail('DRAFT_RULES','Replace the draft rules, eligibility and privacy text with final campaign details before publishing.');
+          if(fresh.doc.prizes.some(p=>/^(?:choose the prize before launch|prize to be announced|prize pending|tbd|tba|new prize|your next house prize)$/i.test(p.name.trim())))fail('PRIZE_REQUIRED','Replace the placeholder with the prize before publishing.',409);
+          if(fresh.doc.actions.some(a=>a.mode==='account')&&!emailConfigured(this.env))fail('CONNECTION_REQUIRED','Connect on display. account verification before publishing.',409);
           if(Date.parse(fresh.doc.endsAt)<=now)fail('PAST_END','The end date is already in the past.');
           for(const a of fresh.doc.actions)if(a.mode==='api'&&!capabilities(this.env)[ACTIONS[a.type].provider]?.configured)fail('CONNECTION_REQUIRED',`Configure ${ACTIONS[a.type].provider} or change its action to organizer review before publishing.`,409);
           if(fresh.doc.actions.some(a=>a.type==='x_like'&&a.mode==='api')&&!capabilities(this.env).x.oauth)fail('CONNECTION_REQUIRED','Automatic X likes require OAuth user access. Use organizer review until that connection is configured.',409);

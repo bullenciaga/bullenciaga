@@ -11,6 +11,22 @@ try{
   const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const capture=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:`${out}/${name}.png`,fullPage:!name.includes('mobile')});};
+  // The account check and the newsletter use separate entrants. Each is a single opt-in.
+  const guest=await browser.newPage({viewport:{width:390,height:844}});
+  guest.on('pageerror',e=>errors.push(e.message));
+  const identity=testWallet();await guest.exposeFunction('fixtureSign',text=>identity.sign(text));
+  await guest.addInitScript(({address})=>{window.phantom={solana:{publicKey:{toString:()=>address},connect:async()=>{},signMessage:async bytes=>({signature:Uint8Array.from(atob((await window.fixtureSign(new TextDecoder().decode(bytes))).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))})}};},{address:identity.address});
+  await guest.goto(base+'/campaigns/automatic-fixture');await guest.getByRole('button',{name:'Sign in to take part'}).click();await guest.getByRole('button',{name:'Sign in with phantom'}).click();
+  await guest.locator('#consent').check();await guest.getByRole('button',{name:'Join the campaign'}).click();await guest.getByText('You’re in. Choose your actions below.').waitFor();
+  await guest.locator('[data-expand=account]').click();
+  await guest.locator('[data-claim=account]').click();
+  await guest.getByLabel('Email address').fill('account@example.test');
+  await guest.getByRole('button',{name:'Send my sign-in code'}).click();
+  await guest.getByLabel('Email code').fill('11112222');
+  await guest.getByRole('button',{name:'Verify & continue'}).click();
+  await guest.getByRole('button',{name:'Claim account points'}).click();
+  await guest.waitForFunction(()=>document.querySelector('[data-claim=account]')?.disabled);
+  await guest.close();
   const wallet=testWallet();await page.exposeFunction('fixtureSign',text=>wallet.sign(text));
   await page.addInitScript(({address})=>{window.phantom={solana:{publicKey:{toString:()=>address},connect:async()=>{},signMessage:async bytes=>({signature:Uint8Array.from(atob((await window.fixtureSign(new TextDecoder().decode(bytes))).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))})}};},{address:wallet.address});
   await page.goto(base+'/campaigns/automatic-fixture');await page.getByRole('button',{name:'Sign in to take part'}).click();await page.getByRole('button',{name:'Sign in with phantom'}).click();
@@ -25,9 +41,9 @@ try{
   await page.getByRole('button',{name:'Check & claim'}).click();await page.waitForFunction(()=>document.querySelector('[data-claim=ig]')?.disabled);await capture('confirmed-entries');
   await page.setViewportSize({width:390,height:844});await page.locator('#account-button').click();await page.getByRole('button',{name:'Newsletter preferences'}).click();await capture('newsletter-preferences-mobile');
   await page.getByRole('button',{name:'Unsubscribe',exact:true}).click();await page.getByRole('button',{name:'Close',exact:true}).click();
-  await page.goto(base+'/campaigns/admin');await page.locator('input[name=key]').fill(ownerKey);await page.getByRole('button',{name:'Open the studio'}).click();await page.getByRole('heading',{name:'Participation, by design.'}).waitFor();await capture('connections-mobile');
+  await page.goto(base+'/campaigns/admin');await page.locator('input[name=key]').fill(ownerKey);await page.getByRole('button',{name:'Open the studio'}).click();await page.locator('#new-campaign').waitFor();await page.getByRole('heading',{name:'Campaign studio'}).waitFor();await capture('connections-mobile');
   await page.setViewportSize({width:1440,height:1000});await page.locator('.side-campaign').filter({hasText:'Automatic entries fixture'}).click();await page.getByRole('button',{name:'Campaign builder',exact:true}).waitFor();
   assert.equal(await page.locator('[name=answers]').first().inputValue(),'the house');assert.equal(await page.locator('[name=answers]').first().isDisabled(),true);await capture('automatic-builder');
   await page.getByRole('button',{name:'Connections',exact:true}).click();const download=page.waitForEvent('download');await page.getByRole('button',{name:'Export confirmed subscribers'}).click();const downloaded=await download;assert.equal(downloaded.suggestedFilename(),'house-confirmed-newsletter.csv');await capture('connections-desktop');
-  assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,flows:['fixed-answer','wrong-answer','explicit-consent','email-confirmation','instagram-code','instagram-claim','unsubscribe','owner-private-answers','subscriber-export','mobile-layout'],screenshots:out}));
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,flows:['verified-account','fixed-answer','wrong-answer','explicit-consent','email-confirmation','instagram-code','instagram-claim','unsubscribe','owner-private-answers','subscriber-export','mobile-layout'],screenshots:out}));
 }finally{await browser.close();}

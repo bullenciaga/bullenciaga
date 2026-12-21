@@ -10,10 +10,10 @@ try{
   const context=await browser.newContext({viewport:{width:1440,height:1000}}),page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   const capture=async name=>{assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.screenshot({path:`${out}/${name}.png`,fullPage:!name.includes('mobile')});};
-  await page.goto(base+'/campaigns');await page.getByRole('heading',{name:'Good company. Better odds.'}).waitFor();
+  await page.goto(base+'/campaigns');await page.getByRole('heading',{name:'Campaigns',exact:true}).waitFor();
   assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');await capture('landing-dark');
   await page.getByRole('button',{name:'Switch to light mode'}).click();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
-  await page.reload();await page.getByRole('heading',{name:'Good company. Better odds.'}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');await capture('landing-light');
+  await page.reload();await page.getByRole('heading',{name:'Campaigns',exact:true}).waitFor();assert.equal(await page.locator('html').getAttribute('data-theme'),'light');await capture('landing-light');
   await page.getByRole('button',{name:'Switch to dark mode'}).click();await page.locator('#account-button').click();await page.getByRole('button',{name:'Continue with email'}).click();
   await page.getByLabel('Email address').fill('browser@example.test');await capture('email-address-dark');
   await page.getByRole('button',{name:'Send my sign-in code'}).click();await page.getByLabel('Email code').waitFor();
@@ -28,7 +28,7 @@ try{
   await page.getByRole('button',{name:'Close',exact:true}).click();await page.setViewportSize({width:320,height:700});await capture('landing-mobile-320');
   const fresh=await browser.newContext({viewport:{width:390,height:844},colorScheme:'light'}),freshPage=await fresh.newPage();
   await freshPage.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});});
-  await freshPage.goto(base+'/campaigns/preview');await freshPage.getByRole('heading',{name:'A little House favour.'}).waitFor();assert.equal(await freshPage.locator('html').getAttribute('data-theme'),'dark');
+  await freshPage.goto(base+'/campaigns/preview');await freshPage.getByRole('heading',{name:'The Guest Pass'}).waitFor();assert.equal(await freshPage.locator('html').getAttribute('data-theme'),'dark');
   await freshPage.getByRole('button',{name:'Switch to light mode'}).click();assert.equal(await freshPage.locator('html').getAttribute('data-theme'),'light');
   assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,flows:['default-dark','light-preference-persists','email-request','masked-address','invalid-code','email-session','logout','390px-dialogs','320px-header','blocked-storage-fallback'],screenshots:out}));
 }finally{await browser.close();}

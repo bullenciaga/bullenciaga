@@ -1,6 +1,7 @@
 // Campaign rules and draw math are shared by the service and executable tests.
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 export const ACTIONS = {
+  ondisplay: { label: 'Verify an on display. account', provider: 'email', modes: ['account'] },
   free: { label: 'Free entry', provider: null, modes: ['automatic'] },
   visit: { label: 'Visit a page', provider: null, modes: ['visit'] },
   x_follow: { label: 'Follow on X', provider: 'x', modes: ['api', 'review'] },
@@ -55,18 +56,26 @@ export function validateCampaign(input) {
   const normalizedPrizes = prizes.map(p => ({ name: string(p.name, 140, 'prize name'), description: string(p.description || '', 600, 'prize description', false), quantity: integer(p.quantity ?? 1, 1, 100, 'Prize quantity') }));
   if (normalizedPrizes.reduce((n,p) => n+p.quantity,0) > 100) fail('INVALID_PRIZES', 'Use at most 100 total prizes.');
   if (!Array.isArray(input.actions) || !input.actions.length || input.actions.length > 40) fail('INVALID_ACTIONS', 'Add between 1 and 40 actions.');
-  const ids = new Set();
+  const ids = new Set(), posts = new Set();
   const actions = input.actions.map(a => {
-    if (!ACTIONS[a.type] || !ACTIONS[a.type].modes.includes(a.mode)) fail('INVALID_ACTION', 'Choose a supported action and verification method.');
+    if (!Object.hasOwn(ACTIONS,a.type) || !ACTIONS[a.type].modes.includes(a.mode)) fail('INVALID_ACTION', 'Choose a supported action and verification method.');
     const id = string(a.id, 50, 'action ID');
     if (!/^[a-z0-9_-]+$/.test(id) || ids.has(id)) fail('INVALID_ACTION', 'Action IDs must be unique.');
     ids.add(id);
     const frequency = a.frequency || 'once';
-    if (!['once','daily'].includes(frequency) || (frequency === 'daily' && ['x_follow','x_repost','x_like','discord_join','instagram_follow'].includes(a.type))) fail('INVALID_FREQUENCY', 'Follows, memberships and reactions to the same post are one-time actions.');
+    if (!['once','daily'].includes(frequency) || (frequency === 'daily' && ['ondisplay','x_follow','x_repost','x_like','discord_join','instagram_follow','telegram'].includes(a.type))) fail('INVALID_FREQUENCY', 'Follows, memberships and reactions to the same post are one-time actions.');
     if (frequency==='daily' && ((a.type==='telegram' && a.mode==='api') || a.mode==='confirmation' || a.mode==='answer')) fail('INVALID_FREQUENCY','Membership, confirmed subscriptions and fixed answers are one-time actions.');
-    const target = safeURL(a.target || '', { optional: ['free','question','custom','creative'].includes(a.type) || a.mode==='confirmation' });
+    if(a.type==='ondisplay' && input.actions.filter(v=>v?.type==='ondisplay').length>1)fail('INVALID_ACTION','Use one on display. account check per campaign.');
+    const target = a.type==='ondisplay'?'https://ondisplay.app/':safeURL(a.target || '', { optional: ['free','question','custom','creative'].includes(a.type) || a.mode==='confirmation' });
     if (target && a.type.startsWith('x_') && !['x.com','www.x.com','twitter.com','www.twitter.com'].includes(new URL(target).hostname)) fail('INVALID_TARGET', 'An X action needs an x.com or twitter.com URL.');
-    const targetId = string(a.targetId || '', 100, 'platform target ID', false);
+    let targetId = string(a.targetId || '', 100, 'platform target ID', false);
+    if(a.type==='x_like'){
+      const id=new URL(target).pathname.match(/^\/(?:[A-Za-z0-9_]+|i\/web)\/status\/(\d{1,25})\/?$/)?.[1];
+      if(!id || (targetId && targetId!==id))fail('INVALID_TARGET','Paste the original X post link, including /status/ and its number.');
+      if(posts.has(id))fail('INVALID_ACTION','This X post is already in the list of likes.');
+      posts.add(id);
+      if(a.mode==='api')targetId=id;
+    }
     if (a.mode === 'api' && !(a.type==='telegram'?/^-?\d{1,20}$/:/^\d{1,25}$/).test(targetId)) fail('INVALID_TARGET', 'Automatic verification needs the numeric account, post, server or Telegram chat ID.');
     if (a.type==='telegram' && a.mode==='api' && !['t.me','telegram.me'].includes(new URL(target).hostname)) fail('INVALID_TARGET','Use the Telegram group or channel invitation link.');
     if (a.type==='instagram_comment' && a.mode==='api' && !instagramShortcode(target)) fail('INVALID_TARGET','Use the Instagram post or reel link.');

@@ -9,6 +9,24 @@ The campaign pages and owner studio default to dark mode. The header's theme
 button switches to light mode and stores that explicit preference locally.
 Unavailable browser storage does not prevent either theme from working.
 
+## Campaign studio 1.3
+
+With no published campaigns, the directory shows a labelled example. The example
+uses only in-memory toggles for its points. Opening and resetting the steps
+does not create entries or load a draft. The owner can preview unsaved content
+in the protected studio. Replace placeholder prizes, check the device-local
+dates, and complete the eligibility, rules and privacy fields before publishing.
+A separate server check rejects placeholder prizes.
+
+For the optional post-like action, paste the original X post URL. The builder
+extracts the ID. The service checks that the post is unique in the campaign.
+Check current platform terms before incentivizing social activity, including
+[X developer policy](https://docs.x.com/developer-terms/policy).
+The account action checks a verified identity from the configured on display.
+email service. Existing and new email accounts qualify once. This does not
+prove a new signup, a public profile or activity in the app. No marketing
+permission is requested by that action.
+
 ## Campaign lifecycle
 
 Create a draft from a House, creative-submission or blank template. Set the cover,
@@ -31,6 +49,7 @@ target are one-time actions. Replies and other repeatable tasks may be daily.
 
 | Action | Verification |
 |---|---|
+| on display. account | Verified shared email identity, once per entrant |
 | Free entry | Authenticated entrant and accepted current campaign rules |
 | Visit a URL | Outbound visit recorded; explicitly not a follow, like, view-duration or purchase claim |
 | X follow | X API following list, matched to the verified account identity |
