@@ -1,3 +1,4 @@
+import {houseBot, startBotCheck, checkBot, addPost, checkHouseX} from './house-social.mjs';
 import { ACTIONS, VERSION, fail, CampaignError, validateCampaign, canEnter, periodFor, randomToken, sha, b64, unb64, encode, decode58, string, selectWinners, normalizeAnswer } from './model.mjs';
 import { CampaignStore } from './store.mjs';
 import { PROVIDERS, capabilities, exchange, seal, accessToken, verifyAction, verifyPublicXIdentity } from './providers.mjs';
@@ -139,6 +140,7 @@ export class CampaignLedger {
     const a=c.doc.actions.find(x=>x.id===act[1]);if(!a)fail('NOT_FOUND','Action not found.',404);
     canEnter(c,now);this.member(c,user);const period=periodFor(a,c.doc,now);
     if(act[2]==='challenge'){
+      if(a.type==='telegram'&&a.mode==='bot')return json(await startBotCheck(s,this.env,c,a,user,now));
       if(a.type!=='instagram_comment'||a.mode!=='api')fail('NOT_FOUND','Challenge not available for this action.',404);
       if(!capabilities(this.env).instagram.configured)fail('NOT_CONFIGURED','Instagram comment verification is not connected yet.',503);
       s.rate('instagram-code:'+user,3,now,600000);
@@ -160,7 +162,11 @@ export class CampaignLedger {
     if(existing && existing.status!=='rejected')return json({id:existing.id,status:existing.status,duplicate:true});
     let evidence=string(data.evidence||'',3000,'evidence',false);
     let status='approved',proof={method:a.mode},proofKey=null,instagram=null,challengeID=null;
-    if(a.mode==='account'){
+    let bot=null;
+    if(a.mode==='bot'&&a.type==='telegram'){
+      bot=await checkBot(s,this.env,c,a,user,data,now);
+      proof=bot.proof;evidence='';
+    }else if(a.mode==='account'){
       if(!emailConfigured(this.env))fail('NOT_CONFIGURED','Account verification is unavailable.',503);
       const identity=s.one("SELECT subject FROM identities WHERE provider='email' AND user_id=?",user);
       const prefix=new URL(this.env.CAMPAIGNS_AUTH_URL).hostname+':';
@@ -212,6 +218,10 @@ export class CampaignLedger {
       if(duplicate && duplicate.status!=='rejected')return {...duplicate,duplicate:true};
       if(proofKey && s.one('SELECT id FROM entries WHERE campaign_id=? AND action_id=? AND proof_key=? AND id!=?',c.id,a.id,proofKey,duplicate?.id||''))fail('PROOF_REUSED','That post has already been used for this action.',409);
       if(a.mode==='confirmation')subscriptionProof(s,c.id,user,a.id);
+      if(bot){
+        if(!s.one("DELETE FROM challenges WHERE id=? AND kind='tg-campaign' AND expires_at>? RETURNING id",bot.challenge,Date.now()))fail('EXPIRED','Get a fresh campaign code from BULLENBOT.',409);
+        s.identify('telegram',bot.subject,'Telegram member',user);
+      }
       if(instagram){
         if(!s.one("DELETE FROM challenges WHERE id=? AND kind='instagram-comment' AND expires_at>? RETURNING id",challengeID,Date.now()))fail('CHALLENGE_EXPIRED','This comment code was already used or expired.',401);
         s.identify('instagram',instagram.subject,instagram.label,user);
@@ -308,6 +318,11 @@ export class CampaignLedger {
   }
   async adminRoute(request,url,path,now){
     const s=this.store,method=request.method;
+    if(path==='/x-check'&&method==='POST'){
+      s.rate('owner:x-check',4,now);
+      return json(await checkHouseX(this.env));
+    }
+    if(path==='/telegram-check'&&method==='GET')return json(await houseBot(this.env,'ready'));
     if(path==='/newsletter/export'&&method==='GET')return json(await exportNewsletter(this,(url.searchParams.get('after')||'').slice(0,100)));
     if(path==='/config'&&method==='GET')return json({version:VERSION,providers:capabilities(this.env),actions:ACTIONS,email:{configured:emailConfigured(this.env),codeLength:8,newsletter:emailConfigured(this.env)&&!!this.env.CAMPAIGNS_TOKEN_KEY,service:'on display.'}});
     if(path==='/campaigns'&&method==='GET')return json({campaigns:s.all('SELECT id FROM campaigns ORDER BY created_at DESC LIMIT 200').map(r=>{const c=s.campaign(r.id);return publicCampaign(c,s.stats(c.id),true);})});
@@ -317,11 +332,18 @@ export class CampaignLedger {
     }
     const match=path.match(/^\/campaigns\/([a-z0-9-]+)(?:\/(.*))?$/);if(!match)fail('NOT_FOUND','Not found.',404);
     const c=s.requireCampaign(match[1]),part=match[2]||'';
+    if(part==='post'&&method==='POST'){
+      const updated=await addPost(s,this.env,c,await body(request),now);
+      return json(publicCampaign(updated,s.stats(updated.id),true));
+    }
     if(part===''&&method==='GET')return json(publicCampaign(c,s.stats(c.id),true));
     if(part===''&&method==='PUT'){
       const data=await body(request),doc=validateCampaign(data);
       s.transaction(()=>{
         const fresh=s.requireCampaign(c.id);if(data.revision!==fresh.revision)fail('EDIT_CONFLICT','Someone saved a newer version. Reload before editing.',409);
+        if(fresh.commitment){
+          for(const [i,a] of fresh.doc.actions.entries())if(a.addedAt&&doc.actions[i])doc.actions[i].addedAt=a.addedAt;
+        }
         if(fresh.commitment){const mutable=new Set(['title','description','cover']);for(const k of Object.keys(doc))if(!mutable.has(k)&&JSON.stringify(doc[k])!==JSON.stringify(fresh.doc[k]))fail('RULES_LOCKED','Published rules, dates, actions and prizes are locked. Duplicate the campaign to change them.',409);}
         const clash=s.campaign(doc.slug);if(clash&&clash.id!==c.id)fail('SLUG_TAKEN','That campaign link is already in use.',409);
         s.run('UPDATE campaigns SET slug=?,doc=?,revision=revision+1,updated_at=? WHERE id=?',doc.slug,JSON.stringify(doc),now,c.id);s.log('owner','campaign.edited',c.id,{revision:fresh.revision+1},now);
@@ -334,6 +356,7 @@ export class CampaignLedger {
     }
     if(part==='status'&&method==='POST'){
       const data=await body(request);if(!['live','paused','closed'].includes(data.status))fail('INVALID_STATUS','Choose live, paused or closed.');
+      if(data.status==='live'&&c.doc.actions.some(a=>a.mode==='bot'))await houseBot(this.env,'ready');
       let seed=c.seed,commitment=c.commitment;if(!seed){seed=randomToken();commitment=await sha(seed);}
       s.transaction(()=>{
         const fresh=s.requireCampaign(c.id);if(data.revision!==fresh.revision)fail('EDIT_CONFLICT','Reload the campaign before changing its status.',409);

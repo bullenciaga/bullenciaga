@@ -34,6 +34,28 @@ if(process.env.CAMPAIGN_TEST_AUTOMATIC==='1'){
     {id:'ig',type:'instagram_comment',mode:'api',label:'A comment with character',points:3,frequency:'once',target:'https://www.instagram.com/p/FixturePost/',targetId:'123456789'}
   ]}));
 }
+if(process.env.CAMPAIGN_TEST_SOCIAL==='1'){
+  // All provider actions in this fixture are local. Never send messages or publish posts.
+  Object.assign(h.env,{CAMPAIGNS_X_CLIENT_ID:'fixture-client',CAMPAIGNS_X_CLIENT_SECRET:'fixture-secret',CAMPAIGNS_X_BEARER:'fixture-bearer'});
+  const auth=h.env.CONTROL_AUTH.fetch;
+  h.env.CONTROL_AUTH.fetch=async req=>{
+    if(!req.url.endsWith('/campaigns/telegram'))return auth(req);
+    const data=await req.json();
+    const status={ok:true,bot:'bullenciagabot',group:'bullenciaga'};
+    if(data.op==='start')return Response.json({...status,ticket:'gp_'+'a'.repeat(24)+'_'+'b'.repeat(24)});
+    if(data.op==='verify')return Response.json({...status,verified:data.code==='345.'+'f'.repeat(24),subject:'345'});
+    return Response.json(status);
+  };
+  globalThis.fetch=async url=>{
+    if(String(url)==='https://api.x.com/2/users/by/username/bullenciagahq')return Response.json({data:{id:'2118971614633037824',username:'bullenciagahq'}});
+    if(String(url).startsWith('https://api.x.com/2/tweets/987654321?'))return Response.json({data:{id:'987654321',author_id:'2118971614633037824'}});
+    throw Error('Remote access disabled.');
+  };
+  await publish(h,campaign({slug:'social-test',title:'Social fixture',actions:[
+    {type:'x_follow',id:'hq',mode:'api',label:'Follow HQ',points:5,target:'https://x.com/bullenciagahq'},
+    {type:'telegram',id:'tg',mode:'bot',label:'Join Telegram',points:3}
+  ]}));
+}
 h.env.CAMPAIGNS_ORIGIN=base;
 const root=path.resolve(import.meta.dirname,'../../site');
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.mjs':'text/javascript','.webp':'image/webp','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};

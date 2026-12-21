@@ -65,12 +65,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('button[data-piec
 
 function tile(c){return `<a class="campaign-tile" href="/campaigns/${esc(c.slug)}">${prizeStrip(c.prizes,true)||`<img loading="lazy" src="${esc(c.cover)}" alt="${esc(c.title)} campaign artwork">`}<div class="tile-copy">${badge(statusFor(c))}<h3>${esc(c.title)}</h3><p>${esc(c.prizes.map(p=>p.name).join(' · '))}</p><p>Until ${esc(date(c.endsAt,c.timeZone))} · ${esc(c.timeZone)}</p></div></a>`;}
 const passActions=[
-  ['x_follow','Follow @bullenciagahq on X',5,'review','Follow the House on X. Submit your handle for review when entries open.'],
+  ['x_follow','Follow @bullenciagahq on X',5,'api','Follow the House on X, then connect X to check your follow.'],
   ['ondisplay','Create an on display. account',5,'account','Confirm your email with a one-time code. An existing on display. account counts too.'],
-  ['telegram','Join Telegram',3,'review','Join the group and submit your Telegram username. Keep your phone number private.'],
+  ['telegram','Join Telegram',3,'bot','Join the group, get a one-time campaign code from BULLENBOT and paste it here to check membership.'],
   ['discord_join','Join Discord',3,'api','Join the BULLENCIAGA server. Link Discord so we can check your membership.'],
-  ['visit','Visit bullenciaga.com',1,'visit','Open the homepage, then return to claim your point.'],
-  ['question','Find the hidden ticker',3,'answer','Look for the ticker on the House homepage. Enter it to unlock three extra points.']
+  ['visit','Visit bullenciaga.com',1,'visit','Open the homepage, then return to claim your point.']
 ].map(([type,label,points,mode,instructions])=>({type,label,points,mode,instructions,id:type,frequency:'once'}));
 function symbol(type){
   const paths={
@@ -85,7 +84,7 @@ function symbol(type){
   return paths[type]?`<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[type]}</svg>`:esc(icons[type]||'+');
 }
 function explainDemo(){
-  $('#rules-content').innerHTML='<h2>How entries work</h2><p>When a giveaway opens, sign in and accept its rules. Each approved point adds one entry to the draw. You can choose which activities to complete.</p><h3>Claims and reviews</h3><p>Some activities are checked automatically. If a team member has to check your claim, it stays pending until approved.</p><h3>Preview mode</h3><p>Try any of the six activities without making a real submission. Nothing is sent to a social network. Leaving this page clears the example.</p>';
+  $('#rules-content').innerHTML='<h2>How entries work</h2><p>When a giveaway opens, sign in and accept its rules. Each approved point adds one entry to the draw. You can choose which activities to complete.</p><h3>Claims and reviews</h3><p>Some activities are checked automatically. If a team member has to check your claim, it stays pending until approved.</p><h3>Preview mode</h3><p>Try any of the activities without making a real submission. Nothing is sent to a social network. Leaving this page clears the example.</p>';
   $('#rules-dialog').showModal();
 }
 function renderDemo(){
@@ -133,19 +132,21 @@ function currentEntry(a){
   if(!progress)return null;let period='once';if(a.frequency==='daily'){const ps=new Intl.DateTimeFormat('en',{timeZone:campaign.timeZone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts();period=['year','month','day'].map(k=>ps.find(p=>p.type===k).value).join('-');}
   return progress.entries.find(e=>e.action_id===a.id&&e.period===period);
 }
-function modeLabel(a){return {account:'Email verification',api:a.type==='discord_join'?'Membership check':'Platform check',review:'Organizer review',visit:'Link visit',answer:'Instant answer check',confirmation:'Confirmed email opt-in',automatic:'Free entry'}[a.mode];}
+function modeLabel(a){return {bot:'BULLENBOT membership check',account:'Email verification',api:a.type==='discord_join'?'Membership check':a.type.startsWith('x_')?'Verified through X':'Platform check',review:'Organizer review',visit:'Link visit',answer:'Instant answer check',confirmation:'Confirmed email opt-in',automatic:'Free entry'}[a.mode];}
 function renderAction(a){
   const e=currentEntry(a),done=e?.status==='approved',pending=e?.status==='pending',ig=a.type==='instagram_comment'&&a.mode==='api',nl=a.mode==='confirmation';
   const provider=config?.actions[a.type]?.provider;
   const linked=me.accounts?.some(x=>x.provider===provider);
+  const bot=a.mode==='bot'&&!done&&!pending;
   const account=a.mode==='account', verify=account&&!linked&&!done;
   const label=account?'on display.':a.type.startsWith('x_')?'X':a.type.startsWith('instagram')?'Instagram':a.type==='telegram'?'Telegram':a.type==='discord_join'?'Discord':'page';
-  return `<div class="action-row"><button class="action-summary" data-expand="${esc(a.id)}" aria-expanded="false"><span class="action-icon">${symbol(a.type)}</span><span class="action-name"><strong>${esc(a.label)}</strong><small>${esc(modeLabel(a))}${a.frequency==='daily'?' · daily':''}${e?' · '+esc(e.status):''}</small></span><span class="action-points">${done?'✓':pending?'…':'+'+a.points}</span></button><div class="action-body" data-action-body="${esc(a.id)}" hidden><p>${esc(a.instructions||'Complete this action to earn entries.')}</p>${e?.note?`<div class="notice">${esc(e.note)}</div>`:''}
-  ${a.mode==='review'||['x_reply','x_quote'].includes(a.type)?`<label>Post URL, proof link or evidence<textarea data-evidence="${esc(a.id)}" maxlength="3000" placeholder="Your handle, post link and details needed to check this action">${esc(e?.evidence||'')}</textarea></label>`:''}
+  return `<div class="action-row"><button class="action-summary" data-expand="${esc(a.id)}" aria-expanded="false"><span class="action-icon">${symbol(a.type)}</span><span class="action-name"><strong>${esc(a.label)}</strong><small>${a.addedAt?'Bonus · ':''}${esc(modeLabel(a))}${a.frequency==='daily'?' · daily':''}${e?' · '+esc(e.status):''}</small></span><span class="action-points">${done?'✓':pending?'…':'+'+a.points}</span></button><div class="action-body" data-action-body="${esc(a.id)}" hidden><p>${esc(a.instructions||'Complete this action to earn entries.')}${a.addedAt?' Added '+esc(date(a.addedAt,campaign.timeZone))+'.':''}</p>${e?.note?`<div class="notice">${esc(e.note)}</div>`:''}
+  ${bot?`<div class="bot-code"><a class="button light" href="https://t.me/bullenciaga" target="_blank" rel="noopener noreferrer">1. Join Telegram ↗</a><button type="button" class="button light" data-tgbot="${esc(a.id)}">2. Get campaign code</button><div data-tgpanel="${esc(a.id)}" hidden><a target="_blank" rel="noopener noreferrer" class="button" data-tgchat="${esc(a.id)}">Open BULLENBOT ↗</a><p>Press Start in the private chat, copy the campaign code, then return to this tab within 10 minutes.</p><label>3. Campaign code<input type="text" data-tgcode="${esc(a.id)}" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Paste from BULLENBOT"></label><small>Never enter a Telegram sign-in code here.</small></div></div>`:''}
+  ${a.mode==='review'||['x_reply','x_quote'].includes(a.type)?`<label>${a.mode==='api'?(a.type==='x_quote'?'Link to your quote':'Link to your reply'):'Post URL, proof link or evidence'}<textarea data-evidence="${esc(a.id)}" maxlength="3000" placeholder="${a.mode==='api'?'https://x.com/yourname/status/…':'Your handle, post link and supporting details'}" >${esc(e?.evidence||'')}</textarea></label>`:''}
   ${a.mode==='answer'?`<label class="field">Your answer or code<input data-answer="${esc(a.id)}" maxlength="200" autocomplete="off"></label><p class="status-message">Capitalization and extra spaces do not matter. Five attempts per ten minutes.</p>`:''}
   ${ig?`<label class="field">Your Instagram username<input data-igusername="${esc(a.id)}" maxlength="30" placeholder="yourusername" autocapitalize="none"></label><button class="button light" data-igcode="${esc(a.id)}" ${done?'disabled':''}>Get my comment code</button><div data-igprompt="${esc(a.id)}" class="notice" hidden></div><p class="status-message">Add your personal code as a separate word in a new comment. We check the post, author and time directly with Instagram.</p>`:''}
   ${nl?'<p class="status-message">An optional House newsletter subscription. Entries require your permission and an email confirmation code. You can unsubscribe later without losing earned entries.</p>':''}
-  <div class="action-controls">${a.target?`<a class="button light" href="${esc(a.target)}" target="_blank" rel="noopener noreferrer" data-visit="${esc(a.id)}">Open ${label} ↗</a>`:''}${a.mode==='api'&&!ig&&!done?`<button class="button light" data-connect="${esc(provider)}">${linked?'Reconnect':'Connect'} ${label}</button>`:''}<button class="button" data-claim="${esc(a.id)}" ${done||pending?'disabled':''}>${verify?'Verify email':account&&!done?'Claim account points':done?'Entries earned':pending?'Awaiting review':a.mode==='review'?'Submit evidence':nl?'Confirm subscription':a.mode==='api'?'Check & claim':'Claim entries'}</button></div>${a.mode==='review'?'<p class="status-message">Points count after the organizer approves your evidence.</p>':''}${a.mode==='visit'?'<p class="status-message">A visit is recorded separately from likes, follows or shares.</p>':''}</div></div>`;
+  <div class="action-controls">${a.target&&!bot?`<a class="button light" href="${esc(a.target)}" target="_blank" rel="noopener noreferrer" data-visit="${esc(a.id)}">Open ${label} ↗</a>`:''}${a.mode==='api'&&!ig&&!done?`<button class="button light" data-connect="${esc(provider)}">${linked?'Reconnect':'Connect'} ${label}</button>`:''}<button class="button" data-claim="${esc(a.id)}" ${bot?'hidden':''} ${done||pending?'disabled':''}>${bot?'Check membership':verify?'Verify email':account&&!done?'Claim account points':done?'Entries earned':pending?'Awaiting review':a.mode==='review'?'Submit evidence':nl?'Confirm subscription':a.mode==='api'?'Check & claim':'Claim entries'}</button></div>${a.mode==='review'?'<p class="status-message">Points count after the organizer approves your evidence.</p>':''}${a.mode==='visit'?'<p class="status-message">A visit is recorded separately from likes, follows or shares.</p>':''}</div></div>`;
 }
 function renderDetail(){
   const c=campaign,status=statusFor(c),joined=progress?.member,open=status==='live';
@@ -165,6 +166,29 @@ function renderDetail(){
     finally{b.disabled=false;b.textContent=label;}
   }));
   document.querySelectorAll('[data-connect]').forEach(b=>b.onclick=()=>connect(b.dataset.connect,b));
+  document.querySelectorAll('[data-tgbot]').forEach(b=>{
+    const id=b.dataset.tgbot,key='campaign-tg:'+c.id+':'+id;
+    try{
+      const cached=JSON.parse(sessionStorage.getItem(key));
+      if(cached?.user===me.user?.id&&cached?.revision===c.revision&&cached?.expiresAt>Date.now()&&/^https:\/\/t\.me\/bullenciagabot\?start=gp_[a-zA-Z0-9_-]+$/.test(cached.url)){
+        const link=$('[data-tgchat="'+id+'"]');link.href=cached.url;link.dataset.ticket=cached.id;
+        $('[data-tgpanel="'+id+'"]').hidden=false;$('[data-claim="'+id+'"]').hidden=false;
+        const row=$('[data-expand="'+id+'"]');row.click();
+      }else sessionStorage.removeItem(key);
+    }catch{}
+  });
+  document.querySelectorAll('[data-tgbot]').forEach(b=>b.onclick=()=>busy(b,async()=>{
+    if(!open)throw new Error('Entries are closed.');if(!me.authenticated){showAccount();return;}if(!joined)throw new Error('Join the campaign first.');
+    const id=b.dataset.tgbot;
+    const next=await api('/campaigns/'+c.slug+'/actions/'+id+'/challenge',{method:'POST',data:{}});
+    const link=$('[data-tgchat="'+id+'"]');
+    link.href=next.url;link.dataset.ticket=next.id;
+    try{sessionStorage.setItem('campaign-tg:'+c.id+':'+id,JSON.stringify({...next,revision:c.revision,user:me.user.id}));}catch{}
+    $('[data-tgcode="'+id+'"]').value='';
+    $('[data-tgpanel="'+id+'"]').hidden=false;
+    $('[data-claim="'+id+'"]').hidden=false;
+    link.focus();
+  }));
   document.querySelectorAll('[data-igcode]').forEach(b=>b.onclick=()=>busy(b,async()=>{
     if(demo){toast('This example does not contact Instagram.');return;}if(!me.authenticated){showAccount();return;}if(!joined)throw new Error('Join the campaign first.');
     const id=b.dataset.igcode,username=document.querySelector(`[data-igusername="${id}"]`).value;
@@ -177,8 +201,9 @@ function renderDetail(){
       showAccount();showEmail(await api('/email/pending'));return;
     }
     const evidence=document.querySelector(`[data-evidence="${b.dataset.claim}"]`)?.value||'';
-    const id=b.dataset.claim,answer=document.querySelector(`[data-answer="${id}"]`)?.value||'',challenge=commentChallenges.get(id)||'';
-    let result;try{result=await api(`/campaigns/${c.slug}/actions/${id}/claim`,{method:'POST',data:{evidence,answer,challenge}});}catch(error){if(error.code==='CONFIRM_NEWSLETTER'){showNewsletter(c.actions.find(a=>a.id===id));return;}throw error;}
+    const id=b.dataset.claim,answer=document.querySelector(`[data-answer="${id}"]`)?.value||'',challenge=$('[data-tgchat="'+id+'"]')?.dataset.ticket||commentChallenges.get(id)||'',code=$('[data-tgcode="'+id+'"]')?.value.trim()||'';
+    let result;try{result=await api(`/campaigns/${c.slug}/actions/${id}/claim`,{method:'POST',data:{evidence,answer,challenge,code}});}catch(error){if(error.code==='CONFIRM_NEWSLETTER'){showNewsletter(c.actions.find(a=>a.id===id));return;}throw error;}
+    try{sessionStorage.removeItem('campaign-tg:'+c.id+':'+id);}catch{}
     await loadDetail();toast(result.status==='pending'?'Evidence received. Your points will count once reviewed.':'Entries saved.');
   }));
   $('#copy-referral')?.addEventListener('click',e=>busy(e.currentTarget,async()=>{await navigator.clipboard.writeText(location.origin+'/campaigns/'+c.slug+'?ref='+joined.code);toast('Your invitation link is copied.');}));
@@ -187,7 +212,7 @@ function renderDetail(){
 function showRules(){const c=campaign;$('#rules-content').innerHTML=`<p class="eyebrow">${esc(c.title)}</p><h2>Rules &amp; privacy</h2><h3>Campaign rules</h3><p class="pre-line">${esc(c.rules)}</p><h3>Eligibility</h3><p class="pre-line">${esc(c.eligibility)}</p><h3>Privacy</h3><p class="pre-line">${esc(c.privacy)}</p><h3>How entries work</h3><p>Each approved point is one entry. Pending, rejected, revoked or disqualified entries are excluded. Daily actions reset in ${esc(c.timeZone)}. Platform checks reflect the moment of verification. Actions marked “organizer review” are checked by a person, and visits do not verify social engagement.</p><p>${c.allowRepeatWinners?'An entrant may win more than one prize.':'Each entrant may win at most one prize.'} The eligible entry snapshot and committed random seed are published with the draw, using anonymous entrant IDs.</p>`;$('#rules-dialog').showModal();}
 async function loadDetail(){const slug=location.pathname.split('/').filter(Boolean)[1];demo=slug==='preview';if(demo)return renderDemo();campaign=await api('/campaigns/'+slug);progress=!demo&&me.authenticated?await api(`/campaigns/${slug}/me`):null;renderDetail();}
 function showAccount(){
-  const providers=[['x','X'],['discord','Discord'],['telegram','Telegram']];const wallets=[['phantom',window.phantom?.solana],['solflare',window.solflare],['backpack',window.backpack?.solana]].filter(([,p])=>p);
+  const providers=[['x','X'],['discord','Discord'],...(config?.providers?.telegram?.oauth?[['telegram','Telegram']]:[])];const wallets=[['phantom',window.phantom?.solana],['solflare',window.solflare],['backpack',window.backpack?.solana]].filter(([,p])=>p);
   $('#account-content').innerHTML=`${me.authenticated?`<p>Your accounts keep entries attached to you. Connecting a platform lets us check the actions it supports.</p>${me.accounts.map(a=>`<div class="account-line"><strong>${esc(a.provider)}</strong><span>${esc(a.label)}</span></div>`).join('')}`:'<p>A quick sign-in, then your entries stay with you. Choose an available account below.</p>'}<div class="connect-stack">${providers.map(([id,label])=>`<button class="button light" data-oauth="${id}" ${config?.providers[id]?.configured?'':'disabled'}>${me.accounts?.some(a=>a.provider===id)?'Reconnect':'Connect'} ${label}${config?.providers[id]?.configured?' ↗':' · not connected yet'}</button>`).join('')}${wallets.map(([id])=>`<button class="button" data-wallet="${id}">Sign in with ${esc(id)} ↗</button>`).join('')}</div>${!wallets.length?'<p>No Solana wallet is detected in this browser. Open this page in your Phantom or Solflare browser, or use email or a connected social account above.</p>':'<p>Wallet sign-in requests a message signature only. It never requests a transaction.</p>'}${me.authenticated?'<button class="text-link" id="newsletter-prefs">Newsletter preferences</button><br><button class="text-link" id="signout">Sign out of campaigns</button>':''}`;
   const stack=$('.connect-stack');
   if(config?.email?.configured){const button=document.createElement('button');button.className='button';button.id='email-signin';button.textContent=me.accounts?.some(a=>a.provider==='email')?'Verify email again ↗':'Continue with email ↗';button.onclick=()=>busy(button,async()=>{if(demo){toast('Email sign-in is disabled in this example.');return;}showEmail(await api('/email/pending'));});stack.prepend(button);}
