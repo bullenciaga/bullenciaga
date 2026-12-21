@@ -189,3 +189,12 @@ button.quiet:focus-visible,.text-link:focus-visible{outline-offset:1px}
   .pass-intro .pass-date{font-size:13px}
 }
 @media(max-width:760px){.editor-action-top>div button{min-width:40px;min-height:40px}.editor-action-top .action-toggle{width:100%}}
+.post-bonus{background:var(--white);border:1px solid var(--line);border-radius:10px;margin-bottom:20px}
+.post-bonus summary{padding:18px 20px;cursor:pointer;font-size:16px}
+.post-bonus summary span{font-size:13px;color:var(--muted);margin-left:10px}
+.post-bonus form{padding:0 20px 20px;display:grid;gap:16px}
+.post-bonus p,.bot-code small{font-size:13px;color:var(--muted)}
+.post-bonus .button{justify-self:start}
+.bot-code,.bot-code>div{display:grid;gap:12px;margin-top:12px}
+.bot-code input{display:block;width:100%;margin-top:7px;font-size:16px}
+@media(max-width:600px){.post-bonus summary span{display:block;margin:6px 0 0}.post-bonus .button{width:100%}}

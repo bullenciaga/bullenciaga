@@ -9,6 +9,14 @@ The campaign pages and owner studio default to dark mode. The header's theme
 button switches to light mode and stores that explicit preference locally.
 Unavailable browser storage does not prevent either theme from working.
 
+## Campaign studio 1.4
+
+For a published or paused campaign before its deadline, open **Campaign builder → Add X post**, paste the original @bullenciagahq post link, choose a repost, quote, reply or like and set a point value. Confirm once. The service checks the original author and appends a single one-time bonus. Existing actions, approved points, prizes and draw commitment stay intact. A published bonus cannot be removed or repriced. The new action appears for all entrants when they refresh. Announce optional bonuses in your rules in advance. The X developer rules on incentives still apply.
+
+For a House group membership step, select **Join Telegram → BULLENBOT · automatic**. The private bot link expires in ten minutes. Start the bot, copy its campaign code and paste it back in the same browser. Only the bot service checks membership and only after a valid code. It never needs a Telegram login code. The studio Connections tab tests group admin access without sending messages. Direct Telegram OAuth remains available for separately configured groups.
+
+X uses read-only user authorization. If your account predates the app switch, reconnect X once. The owner can test app-only access under Connections. Entrants must supply a link to their quote or reply. The service verifies the author, reference type, original post, ID and time. Unsupported or incomplete reads fail without awarding points.
+
 ## Campaign studio 1.3
 
 With no published campaigns, the directory shows a labelled example. The example
@@ -146,7 +154,7 @@ bounded to five pages of 100; an incomplete scan or missing identity fails close
 No follow, like or story-share inference is made. API access must be tested with
 the actual professional account before relying on a live campaign.
 
-New actions can be added to drafts. Existing published rules remain immutable;
+Drafts accept every supported action. Only optional new House post bonuses can be appended after publication. Existing published rules remain immutable;
 duplicate a published campaign to change verification methods. Provider checks
 record status at verification, not continuous membership/subscription monitoring.
 

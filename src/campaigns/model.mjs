@@ -1,5 +1,5 @@
 // Campaign rules and draw math are shared by the service and executable tests.
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 export const ACTIONS = {
   ondisplay: { label: 'Verify an on display. account', provider: 'email', modes: ['account'] },
   free: { label: 'Free entry', provider: null, modes: ['automatic'] },
@@ -16,7 +16,7 @@ export const ACTIONS = {
   instagram_share: { label: 'Share to an Instagram story', provider: null, modes: ['review'] },
   tiktok: { label: 'TikTok action', provider: null, modes: ['review'] },
   youtube: { label: 'YouTube action', provider: null, modes: ['review'] },
-  telegram: { label: 'Join Telegram', provider: 'telegram', modes: ['api', 'review'] },
+  telegram: { label: 'Join Telegram', provider: 'telegram', modes: ['bot', 'api', 'review'] },
   facebook: { label: 'Facebook action', provider: null, modes: ['review'] },
   newsletter: { label: 'Newsletter signup', provider: null, modes: ['confirmation', 'review'] },
   question: { label: 'Answer a question / secret code', provider: null, modes: ['answer', 'review'] },
@@ -66,9 +66,21 @@ export function validateCampaign(input) {
     if (!['once','daily'].includes(frequency) || (frequency === 'daily' && ['ondisplay','x_follow','x_repost','x_like','discord_join','instagram_follow','telegram'].includes(a.type))) fail('INVALID_FREQUENCY', 'Follows, memberships and reactions to the same post are one-time actions.');
     if (frequency==='daily' && ((a.type==='telegram' && a.mode==='api') || a.mode==='confirmation' || a.mode==='answer')) fail('INVALID_FREQUENCY','Membership, confirmed subscriptions and fixed answers are one-time actions.');
     if(a.type==='ondisplay' && input.actions.filter(v=>v?.type==='ondisplay').length>1)fail('INVALID_ACTION','Use one on display. account check per campaign.');
-    const target = a.type==='ondisplay'?'https://ondisplay.app/':safeURL(a.target || '', { optional: ['free','question','custom','creative'].includes(a.type) || a.mode==='confirmation' });
+    const target = a.mode==='bot'?'https://t.me/bullenciaga':a.type==='ondisplay'?'https://ondisplay.app/':safeURL(a.target || '', { optional: ['free','question','custom','creative'].includes(a.type) || a.mode==='confirmation' });
     if (target && a.type.startsWith('x_') && !['x.com','www.x.com','twitter.com','www.twitter.com'].includes(new URL(target).hostname)) fail('INVALID_TARGET', 'An X action needs an x.com or twitter.com URL.');
     let targetId = string(a.targetId || '', 100, 'platform target ID', false);
+    if(a.mode==='bot')targetId='';
+    if(a.type==='x_follow'&&a.mode==='api'&&/^https:\/\/(www\.)?(x|twitter)\.com\/bullenciagahq\/?(?:[?#].*)?$/i.test(target)){
+      if(targetId&&targetId!=='2118971614633037824')fail('INVALID_TARGET','Check the numeric ID for @bullenciagahq.');
+      targetId='2118971614633037824';
+    }
+    if(['x_repost','x_quote','x_reply'].includes(a.type)){
+      const post=new URL(target).pathname.match(/\/status\/(\d{1,25})(?:\/|$)/)?.[1];
+      if(!post || (targetId&&targetId!==post))fail('INVALID_TARGET','Paste the original post link, including /status/ and its number.');
+      if(posts.has(a.type+':'+post))fail('INVALID_ACTION','Use each post only once per activity.');
+      posts.add(a.type+':'+post);
+      if(a.mode==='api')targetId=post;
+    }
     if(a.type==='x_like'){
       const id=new URL(target).pathname.match(/^\/(?:[A-Za-z0-9_]+|i\/web)\/status\/(\d{1,25})\/?$/)?.[1];
       if(!id || (targetId && targetId!==id))fail('INVALID_TARGET','Paste the original X post link, including /status/ and its number.');

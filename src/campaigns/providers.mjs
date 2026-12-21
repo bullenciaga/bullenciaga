@@ -50,7 +50,7 @@ export async function exchange(provider, code, verifier, callback, env, fetcher=
   const profile=await providerJSON(p.me,{headers:{Authorization:`Bearer ${data.access_token}`}},fetcher);
   const user=provider==='x'?profile.data:profile;
   if(!user?.id || !/^\d{1,25}$/.test(user.id))fail('OAUTH_FAILED','Could not identify your social account.',401);
-  return {subject:user.id, label:user.username || user.name || provider, tokens:{access:data.access_token, refresh:data.refresh_token || null, expiresAt:Date.now()+(Number(data.expires_in)||3600)*1000}};
+  return {subject:user.id, label:user.username || user.name || provider, tokens:{...(provider==='x'?{application:env.CAMPAIGNS_X_CLIENT_ID}:{}),access:data.access_token, refresh:data.refresh_token || null, expiresAt:Date.now()+(Number(data.expires_in)||3600)*1000}};
 }
 // OIDC identity is accepted only after Telegram's signature, audience, issuer,
 // expiry and our one-use nonce all verify. No phone number or bot messaging scope.
@@ -73,6 +73,7 @@ export async function accessToken(identity, env, save, fetcher=fetch) {
   if(!identity.tokens && identity.provider==='x' && env.CAMPAIGNS_X_BEARER)return env.CAMPAIGNS_X_BEARER;
   const context=`${identity.provider}:${identity.subject}:${identity.user_id}`;
   let t=await unseal(identity.tokens,env,context);
+  if(identity.provider==='x'&&t.application!==env.CAMPAIGNS_X_CLIENT_ID)fail('RECONNECT','Reconnect X once to use the current House app.',401);
   if(t.expiresAt>Date.now()+60000)return t.access;
   if(!t.refresh)fail('RECONNECT','Reconnect your social account to refresh access.',401);
   const p=PROVIDERS[identity.provider],body=new URLSearchParams({grant_type:'refresh_token',refresh_token:t.refresh,client_id:env[p.id]});
@@ -80,7 +81,7 @@ export async function accessToken(identity, env, save, fetcher=fetch) {
   if(identity.provider==='x')headers.Authorization='Basic '+btoa(`${env[p.id]}:${env[p.secret]}`);else body.set('client_secret',env[p.secret]);
   const next=await providerJSON(p.token,{method:'POST',headers,body},fetcher);
   if(!next.access_token)fail('RECONNECT','Reconnect your social account.',401);
-  t={access:next.access_token,refresh:next.refresh_token || t.refresh,expiresAt:Date.now()+(Number(next.expires_in)||3600)*1000};
+  t={...t,access:next.access_token,refresh:next.refresh_token || t.refresh,expiresAt:Date.now()+(Number(next.expires_in)||3600)*1000};
   await save(await seal(t,env,context));return t.access;
 }
 async function paginatedMatch(url, wanted, access, fetcher, maxPages=5) {
@@ -100,14 +101,20 @@ export function postID(value) {
 export async function verifyAction(action, identity, token, evidence, campaign, now=Date.now(), fetcher=fetch) {
   if(!identity || identity.provider !== (action.type.startsWith('x_')?'x':'discord'))fail('CONNECT_ACCOUNT','Connect the relevant social account first.',401);
   let verified=false, key='';
-  if(action.type==='x_follow')verified=await paginatedMatch(`https://api.x.com/2/users/${identity.subject}/following`,action.targetId,token,fetcher);
+  if(action.type==='x_follow'&&identity.tokens){
+    // User-context relationship lookup also covers people following more than 500 accounts.
+    const relation=await providerJSON('https://api.x.com/2/users/'+action.targetId+'?user.fields=connection_status',{headers:{Authorization:'Bearer '+token}},fetcher);
+    if(relation.errors?.length||relation.data?.id!==action.targetId)fail('INCOMPLETE_CHECK','X did not return this account. No points were awarded.',503);
+    if(Array.isArray(relation.data.connection_status))verified=relation.data.connection_status.includes('following');
+    else verified=await paginatedMatch('https://api.x.com/2/users/'+identity.subject+'/following',action.targetId,token,fetcher);
+  }else if(action.type==='x_follow')verified=await paginatedMatch(`https://api.x.com/2/users/${identity.subject}/following`,action.targetId,token,fetcher);
   else if(action.type==='x_like')verified=await paginatedMatch(`https://api.x.com/2/users/${identity.subject}/liked_tweets`,action.targetId,token,fetcher);
   else if(action.type==='x_repost')verified=await paginatedMatch(`https://api.x.com/2/tweets/${action.targetId}/retweeted_by`,identity.subject,token,fetcher);
   else if(['x_reply','x_quote'].includes(action.type)){
     const id=postID(evidence);if(!id)fail('POST_URL_REQUIRED','Paste the URL of your reply or quote post.');
     const result=await providerJSON(`https://api.x.com/2/tweets/${id}?tweet.fields=author_id,referenced_tweets,created_at`,{headers:{Authorization:`Bearer ${token}`}},fetcher);
     const post=result.data,created=Date.parse(post?.created_at);
-    verified=!!(post?.author_id===identity.subject && post.referenced_tweets?.some(r=>r.id===action.targetId && r.type===(action.type==='x_reply'?'replied_to':'quoted')) && Number.isFinite(created) && created>=Date.parse(campaign.startsAt) && created<Date.parse(campaign.endsAt) && (action.frequency!=='daily' || periodFor(action,campaign,created)===periodFor(action,campaign,now)));
+    verified=!!(!result.errors?.length&&post?.id===id&&post?.author_id===identity.subject && post.referenced_tweets?.some(r=>r.id===action.targetId && r.type===(action.type==='x_reply'?'replied_to':'quoted')) && Number.isFinite(created) && created>=Math.max(Date.parse(campaign.startsAt),action.addedAt?Date.parse(action.addedAt):0) && created<Date.parse(campaign.endsAt) && (action.frequency!=='daily' || periodFor(action,campaign,created)===periodFor(action,campaign,now)));
     key=`x:${id}`;
   }else if(action.type==='discord_join'){
     let response;try{response=await fetcher(`https://discord.com/api/v10/users/@me/guilds/${action.targetId}/member`,{headers:{Authorization:`Bearer ${token}`},redirect:'error',signal:AbortSignal.timeout(12000)});}catch{fail('PROVIDER_UNAVAILABLE','Discord did not respond. Try again later.',503);}

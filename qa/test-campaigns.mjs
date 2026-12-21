@@ -99,7 +99,7 @@ test('X verification follows pagination and never treats a partial scan as compl
 });
 test('X replies prove author, parent and the campaign window',async()=>{
   const a={type:'x_reply',targetId:'100',frequency:'once'},identity={provider:'x',subject:'9'},c=campaign();
-  const good={data:{author_id:'9',created_at:new Date().toISOString(),referenced_tweets:[{id:'100',type:'replied_to'}]}};
+  const good={data:{id:'200',author_id:'9',created_at:new Date().toISOString(),referenced_tweets:[{id:'100',type:'replied_to'}]}};
   assert.equal((await verifyAction(a,identity,'test','https://x.com/person/status/200',c,Date.now(),async()=>Response.json(good))).verified,true);
   const wrong=structuredClone(good);wrong.data.author_id='evil';assert.equal((await verifyAction(a,identity,'test','https://x.com/person/status/200',c,Date.now(),async()=>Response.json(wrong))).verified,false);
   await assert.rejects(()=>verifyAction(a,identity,'test','https://evil.test/status/200',c),e=>e.code==='POST_URL_REQUIRED');
@@ -160,4 +160,111 @@ test('a pasted X like URL resolves one post, rejects repeats and incorrect IDs',
   assert.equal(validateCampaign(campaign({actions:[like]})).actions[0].targetId,'1234567890123456789');
   assert.throws(()=>validateCampaign(campaign({actions:[like,{...like,id:'same',mode:'review'}]})));
   assert.throws(()=>validateCampaign(campaign({actions:[{...like,targetId:'123'}]})));
+});
+
+const xReady=h=>Object.assign(h.env,{CAMPAIGNS_X_CLIENT_ID:'test-house',CAMPAIGNS_X_CLIENT_SECRET:'fixture',CAMPAIGNS_X_BEARER:'test-read'});
+const houseFollow={type:'x_follow',id:'hq',mode:'api',points:5,target:'https://x.com/BULLENCIAGAHQ'};
+test('House follow targets the verified HQ ID and a repost must match the connected user',async()=>{
+  const a=validateCampaign(campaign({actions:[houseFollow]})).actions[0];
+  assert.equal(a.targetId,'2118971614633037824');
+  assert.throws(()=>validateCampaign(campaign({actions:[{...houseFollow,targetId:'123'}]})));
+  const x={provider:'x',subject:'123'};
+  const yes=await verifyAction(a,x,'scope',null,{},Date.now(),async url=>{
+    assert.match(url,/users\/123\/following/);return Response.json({data:[{id:a.targetId}]});
+  });
+  assert.equal(yes.verified,true);
+  for(const id of ['123','456']){
+    const repost=await verifyAction({type:'x_repost',targetId:'789'},x,'token','',{},Date.now(),async url=>{
+      assert.match(url,/tweets\/789\/retweeted_by/);return Response.json({data:[{id}]});
+    });
+    assert.equal(repost.verified,id==='123');
+  }
+});
+local('published bonuses bind a real House post, preserve participants and reject duplicate and stale changes',async h=>{
+  xReady(h);const c=await publish(h),u=await h.user();await join(h,c,u);await claim(h,c,u,'free');
+  const current=()=>h.ledger.store.campaign(c.id),before=current();
+  const postPath='/admin/campaigns/'+c.id+'/post';
+  const base={revision:c.revision,points:3,type:'x_repost',target:'https://x.com/BULLENCIAGAHQ/status/2345678901234567890?s=20'};
+  const add=delta=>h.request(postPath,{admin:true,method:'POST',data:{...base,...delta}});
+  assert.equal((await h.request(postPath,{method:'POST',data:base})).status,401);
+  assert.equal((await add({status:'live'})).status,400);
+  assert.equal((await add({points:-1})).status,400);
+  assert.equal((await add({target:'https://example.com/status/234'})).status,400);
+  const old=globalThis.fetch;
+  try{
+    let author='223';
+    globalThis.fetch=async url=>{
+      assert.equal(new URL(url).pathname,'/2/tweets/2345678901234567890');
+      return Response.json({data:{id:'2345678901234567890',author_id:author}});
+    };
+    assert.equal((await add({})).value.error,'INVALID_POST');
+    author='2118971614633037824';
+    const r=await add({});assert.equal(r.status,200,JSON.stringify(r.value));
+    const updated=current(),bonus=updated.doc.actions.at(-1);
+    assert.deepEqual(updated.doc.actions.slice(0,-1),before.doc.actions);
+    assert.equal(bonus.type,'x_repost');assert.equal(bonus.mode,'api');assert.equal(bonus.points,3);assert.ok(bonus.addedAt);
+    assert.equal(updated.seed,before.seed);assert.equal(updated.commitment,before.commitment);
+    assert.equal(r.value.stats.points,1);assert.equal(r.value.stats.entrants,1);
+    assert.equal((await add({})).value.error,'EDIT_CONFLICT');
+    assert.equal((await add({revision:r.value.revision})).value.error,'DUPLICATE_POST');
+    const q=await add({revision:r.value.revision,type:'x_quote'});assert.equal(q.status,200);
+    const edit=await h.request('/admin/campaigns/'+c.id,{method:'PUT',admin:true,data:{...q.value,title:'A new title'}});
+    assert.equal(edit.status,200,JSON.stringify(edit.value));
+    assert.equal((await h.request('/admin/campaigns/'+c.id,{method:'PUT',admin:true,data:{...edit.value,actions:before.doc.actions}})).value.error,'RULES_LOCKED');
+    await h.request('/admin/campaigns/'+c.id+'/status',{method:'POST',admin:true,data:{revision:edit.value.revision,status:'closed'}});
+    assert.equal((await add({revision:edit.value.revision+1,type:'x_reply'})).value.error,'NOT_EDITABLE');
+  }finally{globalThis.fetch=old;}
+});
+local('BULLENBOT claims require a bound receipt, current membership and unique identity',async h=>{
+  const auth=h.env.CONTROL_AUTH.fetch;
+  let ready=false,member=false;
+  h.env.CONTROL_AUTH.fetch=async r=>{
+    if(!r.url.endsWith('/campaigns/telegram'))return auth(r);
+    const {op,ticket,code}=await r.json();
+    if(!ready)return Response.json({}, {status:503});
+    const details={ok:true,bot:'bullenciagabot',group:'bullenciaga'};
+    if(op==='start')return Response.json({...details,ticket:'gp_'+'a'.repeat(24)+'_'+'b'.repeat(24)});
+    if(op==='verify'){
+      if(!ticket||code!=='345.'+'f'.repeat(24))return Response.json({invalid:true},{status:400});
+      return Response.json({...details,verified:member,subject:'345'});
+    }
+    return Response.json(details);
+  };
+  const doc=campaign({actions:[{type:'telegram',mode:'bot',id:'house',points:3}]});
+  const r=await h.request('/admin/campaigns',{method:'POST',admin:true,data:doc});
+  const go=()=>h.request('/admin/campaigns/'+r.value.id+'/status',{method:'POST',admin:true,data:{revision:1,status:'live'}});
+  assert.equal((await go()).value.error,'BOT_UNAVAILABLE');
+  ready=true;const c=(await go()).value;
+  const u=await h.user(),v=await h.user();await join(h,c,u);await join(h,c,v);
+  const path='/campaigns/'+c.slug+'/actions/house/';
+  const call=(who,op,data={})=>h.request(path+op,{method:'POST',data,cookie:who.cookie});
+  const ch=await call(u,'challenge');assert.match(ch.value.url,/^https:\/\/t.me\/bullenciagabot\?start=gp_/);
+  const data={challenge:ch.value.id,code:'345.'+'f'.repeat(24)};
+  assert.equal((await call(v,'claim',data)).status,403);
+  assert.equal((await call(u,'claim',{...data,code:'not a code'})).status,409);
+  assert.equal((await call(u,'claim',data)).value.error,'NOT_VERIFIED');
+  member=true;assert.equal((await call(u,'claim',data)).value.points,3);
+  assert.equal((await call(u,'claim',data)).value.duplicate,true);
+  assert.equal(h.ledger.store.one("SELECT count(*) n FROM challenges WHERE kind='tg-campaign'").n,0);
+  const second=await call(v,'challenge');
+  assert.equal((await call(v,'claim',{...data,challenge:second.value.id})).value.error,'IDENTITY_IN_USE');
+  assert.equal(h.ledger.store.stats(c.id).points,3);
+});
+test('X user-context follows require the correct direction, never a request or reverse follow',async()=>{
+  for(const relation of ['following','followed_by','follow_request_sent']){
+    const result=await verifyAction({...houseFollow,targetId:'2118971614633037824'},{provider:'x',subject:'123',tokens:'yes'},'connected','',{},Date.now(),async url=>{
+      assert.equal(new URL(url).searchParams.get('user.fields'),'connection_status');
+      return Response.json({data:{id:'2118971614633037824',connection_status:[relation]}});
+    });
+    assert.equal(result.verified,relation==='following');
+  }
+});
+test('X quotes require the submitted ID, correct parent, author and bonus window',async()=>{
+  const now=Date.now(),act={type:'x_quote',targetId:'100',frequency:'once',addedAt:new Date(now-30000).toISOString()};
+  const ok={id:'200',author_id:'9',created_at:new Date(now-2000).toISOString(),referenced_tweets:[{id:'100',type:'quoted'}]};
+  const check=async changed=>(await verifyAction(act,{provider:'x',subject:'9'},'test','https://x.com/person/status/200',campaign(),now,async()=>Response.json({data:{...ok,...changed}}))).verified;
+  assert.equal(await check({}),true);
+  for(const bad of [{id:'300'},{author_id:'10'},{created_at:new Date(now-31000).toISOString()},{referenced_tweets:[{id:'200',type:'quoted'}]},{referenced_tweets:[{id:'100',type:'replied_to'}]}]){
+    assert.equal(await check(bad),false);
+  }
 });

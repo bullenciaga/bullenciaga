@@ -19,11 +19,11 @@ try{
   await page.keyboard.press('Escape');await page.locator('.prize-inspector').waitFor({state:'detached'});await capture('campaign-desktop');
   await page.setViewportSize({width:390,height:844});await capture('campaign-mobile');const writes=[];
   page.on('request',req=>{if(req.method()!=='GET'&&new URL(page.url()).pathname==='/campaigns/preview')writes.push(req.url());});
-  for(const id of ['x_follow','ondisplay','telegram','discord_join','visit','question']){
+  for(const id of ['x_follow','ondisplay','telegram','discord_join','visit']){
     await page.locator('[data-expand="'+id+'"]').click();await page.locator('[data-try="'+id+'"]').click();
   }
-  assert.equal(await page.locator('#tried').textContent(),'20 / 20 points');
-  await page.locator('#reset-demo').click();assert.equal(await page.locator('#tried').textContent(),'0 / 20 points');assert.deepEqual(writes,[]);
+  assert.equal(await page.locator('#tried').textContent(),'17 / 17 points');
+  await page.locator('#reset-demo').click();assert.equal(await page.locator('#tried').textContent(),'0 / 17 points');assert.deepEqual(writes,[]);
   await page.setViewportSize({width:1440,height:1050});await page.goto(base+'/campaigns/admin');await page.locator('input[name=key]').fill(ownerKey);await page.getByRole('button',{name:'Open the studio'}).click();await page.locator('#new-campaign').waitFor();await page.getByRole('heading',{name:'Campaign studio'}).waitFor();await capture('studio-overview');
   await page.getByRole('button',{name:'Use this template'}).first().click();await page.locator('input[name=title]').fill('Browser acceptance invitation');await page.locator('input[name=slug]').fill('browser-acceptance');
   const start=new Date(Date.now()-3600000);await page.locator('input[name=startsAt]').fill(new Date(start-start.getTimezoneOffset()*60000).toISOString().slice(0,16));
