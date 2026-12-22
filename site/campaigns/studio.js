@@ -180,7 +180,7 @@ function renderBuilder(){const c=selected;
   $('#add-prize').onclick=()=>{$('#prizes').insertAdjacentHTML('beforeend',prizeMarkup({name:'New prize',description:'',quantity:1}));dirty=true;bindPrizeButtons();refreshSummary();};bindActionButtons();bindPrizeButtons();
   refreshSummary();
   $('#start-now')?.addEventListener('change',refreshSummary);
-  if(c.commitment){for(const el of form.elements)if(el.name&&!['title','description','cover'].includes(el.name))el.disabled=true;for(const b of form.querySelectorAll('#add-action,#add-like,#add-prize,.remove-action,.move-up,.move-down,.remove-prize'))b.disabled=true;}
+  if(c.commitment){for(const el of form.elements)if(el.name&&!['title','description','cover'].includes(el.name))el.disabled=true;for(const b of form.querySelectorAll('#add-action,#add-like,#add-prize,.remove-action,.remove-prize'))b.disabled=true;}
   form.onsubmit=e=>{e.preventDefault();busy(e.submitter,save);};
   $('#set-live')?.addEventListener('click',e=>busy(e.currentTarget,async()=>{if(dirty)throw new Error('Save your changes before updating campaign status.');const status=c.status==='live'?'paused':'live';
     const data={status,revision:c.revision};
@@ -221,6 +221,8 @@ function refreshSummary(){
   if(!items.length)issues.push('Add an entry action');
   items.forEach((row,i)=>{
     const val=k=>row.querySelector('[name="'+k+'"]').value;
+    row.querySelector('.move-up').disabled=!!selected.commitment||i===0;
+    row.querySelector('.move-down').disabled=!!selected.commitment||i===items.length-1;
     const points=Number(val('points')),mode=val('mode'),type=val('type'),provider=config.actions[type].provider;
     row.querySelector('.action-toggle strong').textContent=val('label')||config.actions[type].label;
     row.querySelector('.action-toggle small').textContent='+'+fmt(points)+(points===1?' point · ':' points · ')+row.querySelector('[name=mode]').selectedOptions[0].textContent;
@@ -257,7 +259,21 @@ function bindActionButtons(){document.querySelectorAll('.editor-action').forEach
   }
   const modeVisibility=()=>{const mode=row.querySelector('[name=mode]').value,type=row.querySelector('[name=type]').value;row.querySelector('[name=targetId]').closest('label').hidden=mode!=='api';row.querySelector('[name=target]').closest('label').hidden=type==='free'||mode==='confirmation'||mode==='account'||mode==='launch'||mode==='bot';post.disabled=post.closest('label').hidden||!!selected.commitment;row.querySelector('[name=answers]').closest('label').hidden=mode!=='answer';row.querySelector('[name=consentText]').closest('label').hidden=mode!=='confirmation';const once=['account','answer','confirmation','launch'].includes(mode)||['telegram','discord_join','x_like','x_follow','x_repost','instagram_follow'].includes(type);row.querySelector('[name=frequency] option[value=daily]').disabled=once;if(once)row.querySelector('[name=frequency]').value='once';};
   row.querySelector('[name=mode]').onchange=()=>{autoInstructions();modeVisibility();syncPost();dirty=true;refreshSummary();};modeVisibility();
-  row.querySelector('.remove-action').onclick=()=>{row.remove();dirty=true;refreshSummary();};row.querySelector('.move-up').onclick=()=>{if(row.previousElementSibling)row.before(row.previousElementSibling);dirty=true;refreshSummary();};row.querySelector('.move-down').onclick=()=>{if(row.nextElementSibling)row.after(row.nextElementSibling);dirty=true;refreshSummary();};
+  row.querySelector('.remove-action').onclick=()=>{row.remove();dirty=true;refreshSummary();};
+  function moveAction(up){
+    const neighbour=up?row.previousElementSibling:row.nextElementSibling;
+    if(selected.commitment||!neighbour)return;
+    // Move the neighbour across this row so the active button stays in the document.
+    if(up)row.after(neighbour);
+    else row.before(neighbour);
+    dirty=true;
+    refreshSummary();
+    const button=row.querySelector(up?'.move-up':'.move-down');
+    if(button.disabled)toggle.focus({preventScroll:true});
+    row.querySelector('.editor-action-top').scrollIntoView({block:'nearest'});
+  }
+  row.querySelector('.move-up').onclick=()=>moveAction(true);
+  row.querySelector('.move-down').onclick=()=>moveAction(false);
   row.querySelector('[name=type]').onchange=e=>{const type=e.target.value,s=config.actions[type],mode=row.querySelector('[name=mode]');mode.innerHTML=s.modes.map(m=>`<option value="${m}">${{launch:'Shared launch post',bot:'BULLENBOT · automatic',api:'Platform API check',review:'Organizer reviews evidence',visit:'Outbound visit only',account:'Verified on display. email',automatic:'Free entry',answer:'Automatic answer / code check',confirmation:'Email confirmation & consent'}[m]}</option>`).join('');if(s.modes.includes('review')&&((s.provider&&!config.providers[s.provider]?.configured)||(type==='newsletter'&&!config.email?.newsletter)||(type==='x_like'&&!config.providers.x.oauth) || (type.startsWith('x_')&&!config.providers.x.oauth)))mode.value='review';if(type==='telegram')mode.value='bot';post.value='';inputID.value='';row.querySelector('[name=instructions]').value=type==='ondisplay'?'Confirm your email using on display. New and existing accounts qualify.':'';row.querySelector('[name=answers]').value='';row.querySelector('[name=label]').value=s.label;row.querySelector('.editor-action-top strong').textContent=s.label;autoInstructions();modeVisibility();syncPost();dirty=true;refreshSummary();};
 });}
 function bindPrizeButtons(){document.querySelectorAll('.remove-prize').forEach(b=>b.onclick=()=>{b.closest('.editor-prize').remove();dirty=true;refreshSummary();});}
