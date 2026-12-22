@@ -35,6 +35,7 @@ if(process.env.CAMPAIGN_TEST_AUTOMATIC==='1'){
   ]}));
 }
 if(process.env.CAMPAIGN_TEST_SOCIAL==='1'){
+  if(process.env.CAMPAIGN_TEST_HERD==='1')Object.assign(h.env,{CAMPAIGNS_DISCORD_CLIENT_ID:'test-client',CAMPAIGNS_DISCORD_CLIENT_SECRET:'fixture',CAMPAIGNS_AUTH_URL:'https://abcdefghijklmnopqrst.supabase.co',CAMPAIGNS_AUTH_PUBLISHABLE_KEY:'sb_publishable_test_key'});
   // All provider actions in this fixture are local. Never send messages or publish posts.
   Object.assign(h.env,{CAMPAIGNS_X_CLIENT_ID:'fixture-client',CAMPAIGNS_X_CLIENT_SECRET:'fixture-secret',CAMPAIGNS_X_BEARER:'fixture-bearer'});
   const auth=h.env.CONTROL_AUTH.fetch;
@@ -48,7 +49,7 @@ if(process.env.CAMPAIGN_TEST_SOCIAL==='1'){
   };
   globalThis.fetch=async url=>{
     if(String(url)==='https://api.x.com/2/users/by/username/bullenciagahq')return Response.json({data:{id:'2118971614633037824',username:'bullenciagahq'}});
-    if(String(url).startsWith('https://api.x.com/2/tweets/987654321?'))return Response.json({data:{id:'987654321',author_id:'2118971614633037824'}});
+    if(String(url).startsWith('https://api.x.com/2/tweets/987654321?'))return Response.json({data:{id:'987654321',author_id:'2118971614633037824',created_at:new Date(Date.now()-120000).toISOString()}});
     throw Error('Remote access disabled.');
   };
   await publish(h,campaign({slug:'social-test',title:'Social fixture',actions:[

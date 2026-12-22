@@ -303,3 +303,97 @@ local('existing X, Discord and Telegram members earn once per action regardless 
     assert.equal(h.ledger.store.stats(doc.id,u.id).points,11);
   }finally{globalThis.fetch=old;}
 });
+
+const launchSteps=['x_like','x_repost','x_quote'].map((type,i)=>({id:type,type,mode:'launch',points:[2,3,5][i],frequency:'once'}));
+const launchURL='https://x.com/BullenciagaHQ/status/987654321?ref=mobile';
+function simulatePost(t){
+  const created=new Date(Date.now()-120000).toISOString();
+  const old=globalThis.fetch;
+  globalThis.fetch=async (url,options)=>{
+    assert.equal(options.redirect,'manual');
+    if(url.includes('/tweets/987654321?'))return Response.json({data:{id:'987654321',created_at:created,author_id:t.author||'2118971614633037824'}});
+    if(url.includes('/tweets/987654321/retweeted_by'))return Response.json({data:[{id:'333'}]});
+    if(url.includes('/users/333/liked_tweets'))return Response.json({data:[{id:'987654321'}]});
+    if(url.includes('/tweets/444?'))return Response.json({data:{id:'444',author_id:'333',created_at:new Date(Date.parse(created)+10000).toISOString(),referenced_tweets:[{type:'quoted',id:'987654321'}]}});
+    throw Error('Unexpected request');
+  };
+  return ()=>{globalThis.fetch=old;};
+}
+local('one verified URL activates three jobs on publication, protects the draft on error and counts early quotes once',async h=>{
+  xReady(h);
+  const x={author:'100'};const restore=simulatePost(x);
+  try{
+    const future=Date.now()+864000000;
+    const c=campaign({startsAt:new Date(future),endsAt:new Date(future+14*86400000),actions:launchSteps});
+    const draft=(await h.request('/admin/campaigns',{admin:true,method:'POST',data:c})).value;
+    const go=url=>h.request('/admin/campaigns/'+draft.id+'/status',{admin:true,method:'POST',data:{revision:1,status:'live',launchURL:url,startNow:true}});
+    assert.equal((await go(launchURL)).value.error,'INVALID_POST');
+    assert.equal((await go('https://x.com/other/status/987654321')).value.error,'INVALID_TARGET');
+    assert.equal(h.ledger.store.campaign(draft.id).status,'draft');
+    assert.equal(h.ledger.store.campaign(draft.id).revision,1);
+    x.author='2118971614633037824';
+    const result=await go(launchURL);
+    assert.equal(result.status,200);const published=result.value;
+    assert.ok(Date.parse(published.startsAt)<=Date.now());
+    assert.equal(Date.parse(published.endsAt)-Date.parse(published.startsAt),14*86400000);
+    assert.equal(published.actions.filter(a=>a.mode==='api'&&a.targetId==='987654321').length,3);
+    const u=await h.user();
+    h.ledger.store.identify('x','333','test',u.id);
+    const tokens=await seal({application:h.env.CAMPAIGNS_X_CLIENT_ID,access:'fixture-only',expiresAt:Date.now()+3600000},h.env,'x:333:'+u.id);
+    h.ledger.store.run("UPDATE identities SET tokens=? WHERE provider='x' AND user_id=?",tokens,u.id);
+    await join(h,published,u);
+    for(const a of launchSteps){
+      const send=()=>claim(h,published,u,a.id,'https://x.com/guest/status/444');
+      const first=await send();assert.equal(first.value.points,a.points,JSON.stringify(first.value));
+      assert.equal((await send()).value.duplicate,true);
+    }
+    assert.equal(h.ledger.store.stats(draft.id,u.id).points,10);
+    const edit=await h.request('/admin/campaigns/'+draft.id,{admin:true,method:'PUT',data:{...published,description:'New introduction'}});
+    assert.equal(edit.status,200,JSON.stringify(edit.value));
+  }finally{restore();}
+});
+local('unbound post steps cannot be claimed, then one attachment preserves other entries and cannot be replaced',async h=>{
+  xReady(h);const restore=simulatePost({});
+  try{
+    const c=await publish(h,campaign({actions:[{type:'free',id:'free',mode:'automatic',points:1},...launchSteps]}));
+    const u=await h.user();await join(h,c,u);
+    assert.equal((await claim(h,c,u,'free')).value.points,1);
+    for(const a of launchSteps)assert.equal((await claim(h,c,u,a.id)).value.error,'AWAITING_POST');
+    const attach=(revision,admin=true)=>h.request('/admin/campaigns/'+c.id+'/launch-post',{method:'POST',data:{target:launchURL,revision},admin});
+    assert.equal((await attach(c.revision,false)).status,401);
+    const r=await attach(c.revision);assert.equal(r.status,200);
+    assert.equal(r.value.commitment,c.commitment);assert.equal(r.value.stats.points,1);
+    assert.equal(r.value.actions.filter(a=>a.targetId==='987654321').length,3);
+    assert.equal((await attach(c.revision)).value.error,'EDIT_CONFLICT');
+    assert.equal((await attach(r.value.revision)).value.error,'ALREADY_LINKED');
+  }finally{restore();}
+});
+test('launch action validation refuses fake targets, repeated bonuses and non-channel YouTube visits',()=>{
+  const plan=(...actions)=>validateCampaign(campaign({actions}));
+  assert.throws(()=>plan({...launchSteps[1],target:launchURL}));
+  assert.throws(()=>plan({...launchSteps[2],frequency:'daily'}));
+  assert.throws(()=>plan(launchSteps[0],{...launchSteps[0],id:'second'}));
+  const yt={id:'video',type:'youtube',mode:'visit',points:2,target:'https://www.youtube.com/@bullenciagafilms'};
+  assert.equal(plan(yt).actions[0].target,yt.target);
+  for(const target of ['https://youtube.com/watch?v=12','https://youtube.com/@house?sub_confirmation=1','https://other.example/@house'])assert.throws(()=>plan({...yt,target}));
+});
+test('HERD cards are rendered for direct GET requests, with private data and owner routes excluded',async()=>{
+  const {campaignsGateway}=await import('../src/campaigns-gateway.mjs');
+  const {readFile}=await import('node:fs/promises');
+  const base='https://bullenciaga.com/campaigns/';
+  const source=await readFile(new URL('../site/campaigns/index.html',import.meta.url),'utf8');
+  const env={ASSETS:{fetch:async r=>new Response(r.method==='HEAD'?null:source,{headers:{'Content-Type':'text/html','ETag':'ignore'}})}};
+  for(const slug of ['herd','herd/','herd?ref=campaign']){
+    const r=await campaignsGateway(new Request(base+slug,{headers:{'User-Agent':'Twitterbot/1.0'}}),env);
+    assert.equal(r.status,200);assert.equal(r.headers.get('ETag'),null);
+    const html=await r.text();
+    for(const tag of ['og:url','og:image','og:title','twitter:card','twitter:image','twitter:description'])assert.equal(html.split('"'+tag+'"').length,2);
+    assert.match(html,/summary_large_image/);assert.match(html,/Take a Bull Home/);
+    assert.match(html,/content="https:\/\/bullenciaga.com\/campaigns\/herd"/);
+    assert.ok(!html.includes('?ref='));
+  }
+  for(const slug of ['admin','preview','unrelated','']){
+    const r=await campaignsGateway(new Request(base+slug),env);
+    assert.ok(!(await r.text()).includes('take-a-bull-home-v1'));
+  }
+});

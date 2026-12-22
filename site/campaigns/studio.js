@@ -51,7 +51,74 @@ function bindConnections(){
   }));
 }
 function prizeMarkup(p){return `<div class="editor-prize"><div class="fields">${field('Prize name','prize-name',p.name)}${field('Quantity','prize-quantity',p.quantity,'number')}${field('Prize & delivery details','prize-description',p.description,'textarea',true)}</div><button type="button" class="quiet remove-prize">Remove prize</button></div>`;}
-function actionMarkup(a){const spec=config.actions[a.type];return `<div class="editor-action" data-id="${esc(a.id)}"><div class="editor-action-top"><button type="button" class="quiet action-toggle" aria-expanded="false"><strong>${esc(a.label||spec.label)}</strong><small></small></button><div><button type="button" class="quiet move-up" aria-label="Move action up">↑</button><button type="button" class="quiet move-down" aria-label="Move action down">↓</button><button type="button" class="quiet remove-action">Remove</button></div></div><div class="fields" hidden>${select('Action','type',a.type,Object.entries(config.actions).map(([id,s])=>[id,s.label]))}${select('Verification','mode',a.mode,spec.modes.map(m=>[m,{bot:'BULLENBOT · automatic',api:'Platform API check',review:'Organizer reviews evidence',visit:'Outbound visit only',account:'Verified on display. email',automatic:'Free entry',answer:'Automatic answer / code check',confirmation:'Email confirmation & consent'}[m]]))}${field('Action title','label',a.label,'text',true)}${field('Points / entries','points',a.points,'number')}${select('Frequency','frequency',a.frequency,[['once','Once per entrant'],['daily','Daily (campaign time zone)']])}${field('Target link','target',a.target||'','url',true)}${field('Numeric account / post / server / chat ID','targetId',a.targetId||'','text',true,'Required for platform API checks only. For X posts, paste the post link above to fill this automatically. Telegram chat IDs can be negative; Instagram needs its API media ID.')}${field('Accepted answers (one per line)','answers',(a.answers||[]).join('\n'),'textarea',true,'Private: never sent to entrants. Matching ignores capitalization and extra spaces.')}${field('Newsletter consent wording','consentText',a.consentText||'I would like to receive BULLENCIAGA House news and offers by email. I can unsubscribe at any time.','textarea',true,'Shown beside an unchecked consent box, then saved with the email confirmation.')}${field('Instructions for entrants','instructions',a.instructions||'','textarea',true)}</div></div>`;}
+function actionMarkup(a){const spec=config.actions[a.type];return `<div class="editor-action" data-id="${esc(a.id)}"><div class="editor-action-top"><button type="button" class="quiet action-toggle" aria-expanded="false"><strong>${esc(a.label||spec.label)}</strong><small></small></button><div><button type="button" class="quiet move-up" aria-label="Move action up">↑</button><button type="button" class="quiet move-down" aria-label="Move action down">↓</button><button type="button" class="quiet remove-action">Remove</button></div></div><div class="fields" hidden>${select('Action','type',a.type,Object.entries(config.actions).map(([id,s])=>[id,s.label]))}${select('Verification','mode',a.mode,spec.modes.map(m=>[m,{launch:'Shared launch post',bot:'BULLENBOT · automatic',api:'Platform API check',review:'Organizer reviews evidence',visit:'Outbound visit only',account:'Verified on display. email',automatic:'Free entry',answer:'Automatic answer / code check',confirmation:'Email confirmation & consent'}[m]]))}${field('Action title','label',a.label,'text',true)}${field('Points / entries','points',a.points,'number')}${select('Frequency','frequency',a.frequency,[['once','Once per entrant'],['daily','Daily (campaign time zone)']])}${field('Target link','target',a.target||'','url',true)}${field('Numeric account / post / server / chat ID','targetId',a.targetId||'','text',true,'Required for platform API checks only. For X posts, paste the post link above to fill this automatically. Telegram chat IDs can be negative; Instagram needs its API media ID.')}${field('Accepted answers (one per line)','answers',(a.answers||[]).join('\n'),'textarea',true,'Private: never sent to entrants. Matching ignores capitalization and extra spaces.')}${field('Newsletter consent wording','consentText',a.consentText||'I would like to receive BULLENCIAGA House news and offers by email. I can unsubscribe at any time.','textarea',true,'Shown beside an unchecked consent box, then saved with the email confirmation.')}${field('Instructions for entrants','instructions',a.instructions||'','textarea',true)}</div></div>`;}
+const launchLabels={x_like:'Like',x_repost:'Repost',x_quote:'Quote'};
+const campaignLink='https://bullenciaga.com/campaigns/herd';
+const launchCopy=`the dress code is black tie.
+two of them showed up shirtless.
+
+we’re giving away three HERD NFTs to three different people.
+
+#349, #759 or #445. who are you taking home?
+
+free entry ↓
+${campaignLink}`;
+
+function launchPanel(c){
+  const actions=c.actions.filter(a=>a.mode==='launch');
+  const bound=c.actions.find(a=>a.launchAt);
+  if(!c.id||(!actions.length&&c.slug!=='herd')||c.status==='closed')return '';
+  const draft=c.status==='draft',herd=c.slug==='herd';
+  const share=herd?`<div class="launch-share"><img width="1600" height="800" src="/assets/giveaways/guest-pass/take-a-bull-home-v1.jpg" alt="Large X link preview with the three HERD collectibles">
+    <div><h3>Share the giveaway</h3><a class="text-link" href="${campaignLink}" rel="noopener" target="_blank">bullenciaga.com/campaigns/herd ↗</a>
+    <p>Copy the caption into a text post on X. Leave the link in it and skip uploading a photo so the image can open the giveaway.</p>
+    <div class="button-group"><button type="button" class="button light" id="copy-launch">Copy caption</button><button type="button" class="button light" id="copy-link">Copy link</button></div>
+    <details><summary>Read caption</summary><p class="pre-line">${esc(launchCopy)}</p></details></div></div>`:'';
+  if(!actions.length)return `<section class="launch-panel">${share}${bound?`<a class="text-link" href="${esc(bound.target)}" target="_blank" rel="noopener noreferrer">Open linked post ↗</a>`:''}</section>`;
+  const span=(Date.parse(c.endsAt)-Date.parse(c.startsAt))/86400000;
+  return `<section class="launch-panel">${share}
+    <form id="launch-actions">
+      <h3>Link the launch post</h3>
+      <p>Paste the original @bullenciagahq post once. We check the author and link all ${actions.length} activities together.</p>
+      <div class="launch-values">${actions.map(a=>`<span>${launchLabels[a.type]} <b>+${a.points}</b></span>`).join('')}</div>
+      <label class="field">Post URL<input id="launch-url" type="url" autocomplete="off" placeholder="https://x.com/bullenciagahq/status/…" maxlength="1200"></label>
+      ${draft?`<label class="check-label"><input id="start-now" type="checkbox" ${herd?'checked':''}><span>Open when I publish and run for ${Number(span.toFixed(2))} days. Uncheck to use the saved dates instead.</span></label>`:''}
+      <p>${draft?'Without the URL, those steps will wait until you link the post.':'This is a one-time link. Existing entries and point values stay unchanged.'} Review platform rules before launch.</p>
+      <button class="button" type="submit">${draft?'Link post and publish':'Link post'}</button>
+    </form>
+  </section>`;
+}
+function bindLaunch(c){
+  for(const [id,value] of [['copy-link',campaignLink],['copy-launch',launchCopy]]){
+    $('#'+id)?.addEventListener('click',e=>busy(e.currentTarget,async()=>{
+      try{await navigator.clipboard.writeText(value);toast(id==='copy-link'?'Link copied.':'Caption and link copied.');}
+      catch{prompt('Copy this text',value);}
+    }));
+  }
+  const input=$('#launch-url');
+  if(!input)return;
+  const storageKey='house-post:'+c.id;
+  try{input.value=sessionStorage.getItem(storageKey)||'';}catch{}
+  input.oninput=()=>{try{sessionStorage.setItem(storageKey,input.value);}catch{}};
+  $('#launch-actions').onsubmit=e=>{
+    e.preventDefault();
+    if(dirty)return toast('Save campaign edits first.',true);
+    if(!input.value.trim()){input.focus();return toast('Paste the original X post URL.',true);}
+    if(c.status==='draft'){
+      const publish=$('#set-live');
+      if(!publish||publish.disabled)return toast('Review the publishing checklist first.',true);
+      publish.click();return;
+    }
+    busy(e.submitter,async()=>{
+      const target=input.value.trim();
+      if(!confirm('Link all waiting actions to this post? This cannot be undone.\n\n'+target))return;
+      await aapi('/campaigns/'+c.id+'/launch-post',{method:'POST',data:{target,revision:c.revision}});
+      try{sessionStorage.removeItem(storageKey);}catch{}
+      await refresh(c.id);toast('Launch post linked.');
+    });
+  };
+}
+
 function bonusForm(c){
   if(!c.commitment||c.status==='closed'||c.draw||Date.parse(c.endsAt)<=Date.now())return '';
   return `<details class="post-bonus">
@@ -83,8 +150,8 @@ function bindBonus(c){
 }
 
 function renderBuilder(){const c=selected;
-  $('#studio-pane').innerHTML=`${bonusForm(c)}${c.commitment?'<div class="notice">You can edit the title, introduction and cover. Published actions, terms, dates and prizes are locked. Use Add X post for a new optional bonus before closing.</div>':''}<form id="campaign-form"><nav class="sections" aria-label="Builder sections"></nav><div class="editor-layout"><div><section class="form-section"><h3>Details</h3><div class="fields">${field('Campaign title','title',c.title,'text',true)}${field('Campaign link','slug',c.slug,'text',true,'bullenciaga.com/campaigns/your-link')}${field('Introduction','description',c.description,'textarea',true)}${field('Cover image URL','cover',c.cover,'text',true,'Use a House asset path or a public HTTPS image URL.')}</div></section><section class="form-section"><h3>Schedule</h3><p class="subtitle">Date fields use your device time: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}. Entries close exactly at the end time.</p><div class="fields">${field('Opens','startsAt',toInput(c.startsAt),'datetime-local')}${field('Closes','endsAt',toInput(c.endsAt),'datetime-local')}${field('Daily reset time zone','timeZone',c.timeZone,'text',true,'For example, Europe/Warsaw or America/New_York.')}</div></section><section class="form-section"><h3>Prizes</h3><div id="prizes">${c.prizes.map(prizeMarkup).join('')}</div><button type="button" class="button light" id="add-prize">Add prize +</button><label class="check-label"><input name="allowRepeatWinners" type="checkbox" ${c.allowRepeatWinners?'checked':''}><span>Allow an entrant to win more than one prize</span></label></section><section class="form-section"><h3>Entry actions</h3><p class="subtitle">Each approved point is one entry. Keep the action and its evidence requirements specific.</p><div id="actions">${c.actions.map(actionMarkup).join('')}</div><div class="button-group"><button type="button" class="button light" id="add-action">Add action +</button><button type="button" class="button light" id="add-like">Add X post like</button></div><p class="status-message">Check each platform’s promotion rules before awarding social points. X API policy restricts rewards for follows and likes.</p></section><section class="form-section"><h3>Referrals</h3><label class="check-label"><input type="checkbox" name="referralEnabled" ${c.referral.enabled?'checked':''}><span>Reward qualified referrals</span></label><div class="fields">${field('Points per qualifying friend','referralPoints',c.referral.points,'number')}${field('Maximum rewarded friends','referralCap',c.referral.cap,'number')}</div><p class="status-message">A friend must complete an API-verified or organizer-approved action. Free entries and visits do not trigger the bonus. Revoking qualification removes its referral reward.</p></section><section class="form-section"><h3>Rules &amp; privacy</h3><div class="fields">${field('Eligibility','eligibility',c.eligibility,'textarea',true)}${field('Official campaign rules','rules',c.rules,'textarea',true)}${field('Privacy & retention notice','privacy',c.privacy,'textarea',true)}</div></section><div class="sticky-save"><button type="submit" class="button">${c.id?'Save changes':'Save draft'} ↗</button>${c.id&&!['closed'].includes(c.status)?`<button type="button" class="button acid" id="set-live" aria-describedby="ready-list">${c.status==='draft'?'Publish campaign':c.status==='paused'?'Resume entries':'Pause entries'}</button>`:''}<small id="save-note">${c.id?'Saved revision '+c.revision:'Drafts remain private until published.'}</small></div></div><aside class="mini-preview"><div id="preview-art" hidden></div><img id="preview-image" src="${esc(c.cover)}" alt="Campaign cover preview"><div class="tile-copy"><span class="badge">${esc(c.status)}</span><h3 id="preview-title">${esc(c.title)}</h3><p id="preview-description">${esc(c.description)}</p><div id="ready-list"></div></div></aside></div></form>`;
-  bindBonus(c);
+  $('#studio-pane').innerHTML=`${launchPanel(c)}${bonusForm(c)}${c.commitment?'<div class="notice">You can edit the title, introduction and cover. Published actions, terms, dates and prizes are locked. Use Add X post for a new optional bonus before closing.</div>':''}<form id="campaign-form"><nav class="sections" aria-label="Builder sections"></nav><div class="editor-layout"><div><section class="form-section"><h3>Details</h3><div class="fields">${field('Campaign title','title',c.title,'text',true)}${field('Campaign link','slug',c.slug,'text',true,'bullenciaga.com/campaigns/your-link')}${field('Introduction','description',c.description,'textarea',true)}${field('Cover image URL','cover',c.cover,'text',true,'Use a House asset path or a public HTTPS image URL.')}</div></section><section class="form-section"><h3>Schedule</h3><p class="subtitle">Date fields use your device time: ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}. Entries close exactly at the end time.</p><div class="fields">${field('Opens','startsAt',toInput(c.startsAt),'datetime-local')}${field('Closes','endsAt',toInput(c.endsAt),'datetime-local')}${field('Daily reset time zone','timeZone',c.timeZone,'text',true,'For example, Europe/Warsaw or America/New_York.')}</div></section><section class="form-section"><h3>Prizes</h3><div id="prizes">${c.prizes.map(prizeMarkup).join('')}</div><button type="button" class="button light" id="add-prize">Add prize +</button><label class="check-label"><input name="allowRepeatWinners" type="checkbox" ${c.allowRepeatWinners?'checked':''}><span>Allow an entrant to win more than one prize</span></label></section><section class="form-section"><h3>Entry actions</h3><p class="subtitle">Each approved point is one entry. Keep the action and its evidence requirements specific.</p><div id="actions">${c.actions.map(actionMarkup).join('')}</div><div class="button-group"><button type="button" class="button light" id="add-action">Add action +</button><button type="button" class="button light" id="add-like">Add X post like</button></div><p class="status-message">Check each platform’s promotion rules before awarding social points. X API policy restricts rewards for follows and likes.</p></section><section class="form-section"><h3>Referrals</h3><label class="check-label"><input type="checkbox" name="referralEnabled" ${c.referral.enabled?'checked':''}><span>Reward qualified referrals</span></label><div class="fields">${field('Points per qualifying friend','referralPoints',c.referral.points,'number')}${field('Maximum rewarded friends','referralCap',c.referral.cap,'number')}</div><p class="status-message">A friend must complete an API-verified or organizer-approved action. Free entries and visits do not trigger the bonus. Revoking qualification removes its referral reward.</p></section><section class="form-section"><h3>Rules &amp; privacy</h3><div class="fields">${field('Eligibility','eligibility',c.eligibility,'textarea',true)}${field('Official campaign rules','rules',c.rules,'textarea',true)}${field('Privacy & retention notice','privacy',c.privacy,'textarea',true)}</div></section><div class="sticky-save"><button type="submit" class="button">${c.id?'Save changes':'Save draft'} ↗</button>${c.id&&!['closed'].includes(c.status)?`<button type="button" class="button acid" id="set-live" aria-describedby="ready-list">${c.status==='draft'?'Publish campaign':c.status==='paused'?'Resume entries':'Pause entries'}</button>`:''}<small id="save-note">${c.id?'Saved revision '+c.revision:'Drafts remain private until published.'}</small></div></div><aside class="mini-preview"><div id="preview-art" hidden></div><img id="preview-image" src="${esc(c.cover)}" alt="Campaign cover preview"><div class="tile-copy"><span class="badge">${esc(c.status)}</span><h3 id="preview-title">${esc(c.title)}</h3><p id="preview-description">${esc(c.description)}</p><div id="ready-list"></div></div></aside></div></form>`;
+  bindBonus(c);bindLaunch(c);
   const form=$('#campaign-form');
   const sections=[...form.querySelectorAll('.form-section')];
   sections.forEach((section,i)=>{
@@ -112,9 +179,24 @@ function renderBuilder(){const c=selected;
   $('#add-action').onclick=()=>insertAction({id:'action-'+crypto.randomUUID().slice(0,8),type:'custom',mode:'review',label:'A new way to take part',instructions:'',target:'',points:5,frequency:'once'});
   $('#add-prize').onclick=()=>{$('#prizes').insertAdjacentHTML('beforeend',prizeMarkup({name:'New prize',description:'',quantity:1}));dirty=true;bindPrizeButtons();refreshSummary();};bindActionButtons();bindPrizeButtons();
   refreshSummary();
+  $('#start-now')?.addEventListener('change',refreshSummary);
   if(c.commitment){for(const el of form.elements)if(el.name&&!['title','description','cover'].includes(el.name))el.disabled=true;for(const b of form.querySelectorAll('#add-action,#add-like,#add-prize,.remove-action,.move-up,.move-down,.remove-prize'))b.disabled=true;}
   form.onsubmit=e=>{e.preventDefault();busy(e.submitter,save);};
-  $('#set-live')?.addEventListener('click',e=>busy(e.currentTarget,async()=>{if(dirty)throw new Error('Save your changes before updating campaign status.');const status=c.status==='live'?'paused':'live';if(c.status==='draft'&&!confirm('Publish this campaign with the displayed prizes and rules? Rules, dates, actions and prizes become locked.'))return;await aapi(`/campaigns/${c.id}/status`,{method:'POST',data:{status,revision:c.revision}});await refresh(c.id);toast(status==='live'?'Campaign published. Entries follow its start and end dates.':'Campaign paused. Existing entries are preserved.');}));
+  $('#set-live')?.addEventListener('click',e=>busy(e.currentTarget,async()=>{if(dirty)throw new Error('Save your changes before updating campaign status.');const status=c.status==='live'?'paused':'live';
+    const data={status,revision:c.revision};
+    if(c.status==='draft'){
+      const input=$('#launch-url');
+      if(input){
+        data.launchURL=input.value.trim();
+        data.startNow=$('#start-now').checked;
+      }
+      const timing=data.startNow?'Opens immediately for '+Number(((Date.parse(c.endsAt)-Date.parse(c.startsAt))/86400000).toFixed(2))+' days.':'Uses the saved entry dates.';
+      const message=input?(data.launchURL?'Link the launch steps to '+data.launchURL:'No post attached. The launch steps will stay inactive until you link it.'):'';
+      if(!confirm(['Publish '+c.title+'?',timing,message,'Prizes, rules and point values will be locked.'].filter(Boolean).join('\n\n')))return;
+    }
+    await aapi(`/campaigns/${c.id}/status`,{method:'POST',data});
+    if(data.launchURL)try{sessionStorage.removeItem('house-post:'+c.id);}catch{}
+    await refresh(c.id);toast(status==='live'?'Campaign published. Entries follow its start and end dates.':'Campaign paused. Existing entries are preserved.');}));
 }
 function expand(row,show){
   row.querySelector('.fields').hidden=!show;
@@ -130,7 +212,7 @@ function refreshSummary(){
   artwork.hidden=!preview;$('#preview-image').hidden=!!preview;
   if(!names.length||names.some(el=>!el.value.trim()||/^(choose the prize before launch|prize to be announced|prize pending|tba|tbd|new prize|your next house prize)$/i.test(el.value.trim())))issues.push('Add the final prize');
   const dates=['startsAt','endsAt'].map(n=>Date.parse(form.elements[n].value));
-  if(!(dates[0]<dates[1]&&dates[1]>Date.now()))issues.push('Check the dates');
+  if(!(dates[0]<dates[1]&&(dates[1]>Date.now()||$('#start-now')?.checked)))issues.push('Check the dates');
   if([['rules',40],['privacy',30],['eligibility',10]].some(([name,min])=>{const v=form.elements[name].value.trim();return v.length<min||/^draft\b/i.test(v);}))issues.push('Finish eligibility, rules and privacy');
   let pts=0,review=0;
   if(!items.length)issues.push('Add an entry action');
@@ -163,22 +245,23 @@ function bindActionButtons(){document.querySelectorAll('.editor-action').forEach
   post.oninput=syncPost;
   function autoInstructions(){
     const m=row.querySelector('[name=mode]').value,t=row.querySelector('[name=type]').value;
+    if(m==='launch'){post.value='';inputID.value='';}
     if(m==='bot')post.value='https://t.me/bullenciaga';
     const hints={x_follow:'Follow @bullenciagahq. Connect X, then check your follow.',x_like:'Like the post, connect X and check your like.',x_repost:'Repost the linked post, then connect X and check your repost.',x_quote:'Quote the linked post. Paste the URL of your own quote and connect X.',x_reply:'Reply to the post. Paste your reply URL and connect X.',telegram:'Join the group. Get a code in a private chat with BULLENBOT and paste it here.'};
     if(m==='api'&&t==='x_follow'&&!post.value)post.value='https://x.com/bullenciagahq';
-    if(m==='bot'||(m==='api'&&t.startsWith('x_')))row.querySelector('[name=instructions]').value=hints[t];
+    if(m==='bot'||m==='launch'||(m==='api'&&t.startsWith('x_')))row.querySelector('[name=instructions]').value=hints[t];
     if(m==='review'&&(t.startsWith('x_')||t==='telegram'))row.querySelector('[name=instructions]').value='Submit your username and supporting evidence for organizer review.';
   }
-  const modeVisibility=()=>{const mode=row.querySelector('[name=mode]').value,type=row.querySelector('[name=type]').value;row.querySelector('[name=targetId]').closest('label').hidden=mode!=='api';row.querySelector('[name=target]').closest('label').hidden=type==='free'||mode==='confirmation'||mode==='account'||mode==='bot';post.disabled=post.closest('label').hidden||!!selected.commitment;row.querySelector('[name=answers]').closest('label').hidden=mode!=='answer';row.querySelector('[name=consentText]').closest('label').hidden=mode!=='confirmation';const once=['account','answer','confirmation'].includes(mode)||['telegram','discord_join','x_like','x_follow','x_repost','instagram_follow'].includes(type);row.querySelector('[name=frequency] option[value=daily]').disabled=once;if(once)row.querySelector('[name=frequency]').value='once';};
+  const modeVisibility=()=>{const mode=row.querySelector('[name=mode]').value,type=row.querySelector('[name=type]').value;row.querySelector('[name=targetId]').closest('label').hidden=mode!=='api';row.querySelector('[name=target]').closest('label').hidden=type==='free'||mode==='confirmation'||mode==='account'||mode==='launch'||mode==='bot';post.disabled=post.closest('label').hidden||!!selected.commitment;row.querySelector('[name=answers]').closest('label').hidden=mode!=='answer';row.querySelector('[name=consentText]').closest('label').hidden=mode!=='confirmation';const once=['account','answer','confirmation','launch'].includes(mode)||['telegram','discord_join','x_like','x_follow','x_repost','instagram_follow'].includes(type);row.querySelector('[name=frequency] option[value=daily]').disabled=once;if(once)row.querySelector('[name=frequency]').value='once';};
   row.querySelector('[name=mode]').onchange=()=>{autoInstructions();modeVisibility();syncPost();dirty=true;refreshSummary();};modeVisibility();
   row.querySelector('.remove-action').onclick=()=>{row.remove();dirty=true;refreshSummary();};row.querySelector('.move-up').onclick=()=>{if(row.previousElementSibling)row.before(row.previousElementSibling);dirty=true;refreshSummary();};row.querySelector('.move-down').onclick=()=>{if(row.nextElementSibling)row.after(row.nextElementSibling);dirty=true;refreshSummary();};
-  row.querySelector('[name=type]').onchange=e=>{const type=e.target.value,s=config.actions[type],mode=row.querySelector('[name=mode]');mode.innerHTML=s.modes.map(m=>`<option value="${m}">${{bot:'BULLENBOT · automatic',api:'Platform API check',review:'Organizer reviews evidence',visit:'Outbound visit only',account:'Verified on display. email',automatic:'Free entry',answer:'Automatic answer / code check',confirmation:'Email confirmation & consent'}[m]}</option>`).join('');if(s.modes.includes('review')&&((s.provider&&!config.providers[s.provider]?.configured)||(type==='newsletter'&&!config.email?.newsletter)||(type==='x_like'&&!config.providers.x.oauth) || (type.startsWith('x_')&&!config.providers.x.oauth)))mode.value='review';if(type==='telegram')mode.value='bot';post.value='';inputID.value='';row.querySelector('[name=instructions]').value=type==='ondisplay'?'Confirm your email using on display. New and existing accounts qualify.':'';row.querySelector('[name=answers]').value='';row.querySelector('[name=label]').value=s.label;row.querySelector('.editor-action-top strong').textContent=s.label;autoInstructions();modeVisibility();syncPost();dirty=true;refreshSummary();};
+  row.querySelector('[name=type]').onchange=e=>{const type=e.target.value,s=config.actions[type],mode=row.querySelector('[name=mode]');mode.innerHTML=s.modes.map(m=>`<option value="${m}">${{launch:'Shared launch post',bot:'BULLENBOT · automatic',api:'Platform API check',review:'Organizer reviews evidence',visit:'Outbound visit only',account:'Verified on display. email',automatic:'Free entry',answer:'Automatic answer / code check',confirmation:'Email confirmation & consent'}[m]}</option>`).join('');if(s.modes.includes('review')&&((s.provider&&!config.providers[s.provider]?.configured)||(type==='newsletter'&&!config.email?.newsletter)||(type==='x_like'&&!config.providers.x.oauth) || (type.startsWith('x_')&&!config.providers.x.oauth)))mode.value='review';if(type==='telegram')mode.value='bot';post.value='';inputID.value='';row.querySelector('[name=instructions]').value=type==='ondisplay'?'Confirm your email using on display. New and existing accounts qualify.':'';row.querySelector('[name=answers]').value='';row.querySelector('[name=label]').value=s.label;row.querySelector('.editor-action-top strong').textContent=s.label;autoInstructions();modeVisibility();syncPost();dirty=true;refreshSummary();};
 });}
 function bindPrizeButtons(){document.querySelectorAll('.remove-prize').forEach(b=>b.onclick=()=>{b.closest('.editor-prize').remove();dirty=true;refreshSummary();});}
 function readForm(){const f=$('#campaign-form'),val=n=>f.elements[n].value;
   if(selected.commitment)return {...selected,title:val('title'),description:val('description'),cover:val('cover')};
   if(!val('startsAt')||!val('endsAt'))throw new Error('Choose the opening and closing dates.');
-  const actions=[...f.querySelectorAll('.editor-action')].map(row=>{const v=n=>row.querySelector(`[name="${n}"]`).value;return {id:row.dataset.id,type:v('type'),mode:v('mode'),label:v('label'),points:Number(v('points')),frequency:v('frequency'),target:v('target'),targetId:v('mode')==='api'?v('targetId'):'',instructions:v('instructions'),...(v('mode')==='answer'?{answers:v('answers').split('\n').map(x=>x.trim()).filter(Boolean)}:{}),...(v('mode')==='confirmation'?{consentText:v('consentText')}:{})};});
+  const actions=[...f.querySelectorAll('.editor-action')].map(row=>{const v=n=>row.querySelector(`[name="${n}"]`).value;return {id:row.dataset.id,type:v('type'),mode:v('mode'),label:v('label'),points:Number(v('points')),frequency:v('frequency'),target:v('mode')==='launch'?'':v('target'),targetId:v('mode')==='api'?v('targetId'):'',instructions:v('instructions'),...(v('mode')==='answer'?{answers:v('answers').split('\n').map(x=>x.trim()).filter(Boolean)}:{}),...(v('mode')==='confirmation'?{consentText:v('consentText')}:{})};});
   const prizes=[...f.querySelectorAll('.editor-prize')].map(row=>({name:row.querySelector('[name=prize-name]').value,description:row.querySelector('[name=prize-description]').value,quantity:Number(row.querySelector('[name=prize-quantity]').value)}));
   return {...selected,title:val('title'),slug:val('slug'),description:val('description'),cover:val('cover'),startsAt:new Date(val('startsAt')).toISOString(),endsAt:new Date(val('endsAt')).toISOString(),timeZone:val('timeZone'),prizes,actions,allowRepeatWinners:f.elements.allowRepeatWinners.checked,referral:{enabled:f.elements.referralEnabled.checked,points:Number(val('referralPoints')),cap:Number(val('referralCap'))},eligibility:val('eligibility'),rules:val('rules'),privacy:val('privacy')};
 }

@@ -1,21 +1,21 @@
 // Campaign rules and draw math are shared by the service and executable tests.
-export const VERSION = '1.4.1';
+export const VERSION = '1.5.0';
 export const ACTIONS = {
   ondisplay: { label: 'Verify an on display. account', provider: 'email', modes: ['account'] },
   free: { label: 'Free entry', provider: null, modes: ['automatic'] },
   visit: { label: 'Visit a page', provider: null, modes: ['visit'] },
   x_follow: { label: 'Follow on X', provider: 'x', modes: ['api', 'review'] },
-  x_repost: { label: 'Repost on X', provider: 'x', modes: ['api', 'review'] },
-  x_like: { label: 'Like on X', provider: 'x', modes: ['api', 'review'] },
+  x_repost: { label: 'Repost on X', provider: 'x', modes: ['api', 'review', 'launch'] },
+  x_like: { label: 'Like on X', provider: 'x', modes: ['api', 'review', 'launch'] },
   x_reply: { label: 'Reply on X', provider: 'x', modes: ['api', 'review'] },
-  x_quote: { label: 'Quote a post on X', provider: 'x', modes: ['api', 'review'] },
+  x_quote: { label: 'Quote a post on X', provider: 'x', modes: ['api', 'review', 'launch'] },
   discord_join: { label: 'Join a Discord server', provider: 'discord', modes: ['api', 'review'] },
   instagram_follow: { label: 'Follow on Instagram', provider: null, modes: ['review'] },
   instagram_like: { label: 'Like on Instagram', provider: null, modes: ['review'] },
   instagram_comment: { label: 'Comment on Instagram', provider: 'instagram', modes: ['api', 'review'] },
   instagram_share: { label: 'Share to an Instagram story', provider: null, modes: ['review'] },
   tiktok: { label: 'TikTok action', provider: null, modes: ['review'] },
-  youtube: { label: 'YouTube action', provider: null, modes: ['review'] },
+  youtube: { label: 'YouTube channel', provider: null, modes: ['visit', 'review'] },
   telegram: { label: 'Join Telegram', provider: 'telegram', modes: ['bot', 'api', 'review'] },
   facebook: { label: 'Facebook action', provider: null, modes: ['review'] },
   newsletter: { label: 'Newsletter signup', provider: null, modes: ['confirmation', 'review'] },
@@ -65,9 +65,19 @@ export function validateCampaign(input) {
     const frequency = a.frequency || 'once';
     if (!['once','daily'].includes(frequency) || (frequency === 'daily' && ['ondisplay','x_follow','x_repost','x_like','discord_join','instagram_follow','telegram'].includes(a.type))) fail('INVALID_FREQUENCY', 'Follows, memberships and reactions to the same post are one-time actions.');
     if (frequency==='daily' && ((a.type==='telegram' && a.mode==='api') || a.mode==='confirmation' || a.mode==='answer')) fail('INVALID_FREQUENCY','Membership, confirmed subscriptions and fixed answers are one-time actions.');
+    if(a.mode==='launch'){
+      if(a.target||a.targetId||frequency!=='once'||posts.has(a.type))fail('INVALID_LAUNCH','Use one unlinked, one-time launch step per X activity.');
+      posts.add(a.type);
+      return {id,type:a.type,mode:'launch',label:string(a.label||ACTIONS[a.type].label,140,'action title'),instructions:string(a.instructions||'',1200,'instructions',false),points:integer(a.points,1,1000,'Points'),frequency,target:'',targetId:''};
+    }
     if(a.type==='ondisplay' && input.actions.filter(v=>v?.type==='ondisplay').length>1)fail('INVALID_ACTION','Use one on display. account check per campaign.');
     const target = a.mode==='bot'?'https://t.me/bullenciaga':a.type==='ondisplay'?'https://ondisplay.app/':safeURL(a.target || '', { optional: ['free','question','custom','creative'].includes(a.type) || a.mode==='confirmation' });
     if (target && a.type.startsWith('x_') && !['x.com','www.x.com','twitter.com','www.twitter.com'].includes(new URL(target).hostname)) fail('INVALID_TARGET', 'An X action needs an x.com or twitter.com URL.');
+    if(a.type==='youtube'&&a.mode==='visit'){
+      const u=new URL(target);
+      if(!['www.youtube.com','youtube.com'].includes(u.hostname)||!/^\/(?:@[\w.-]+|channel\/[\w-]+)\/?$/.test(u.pathname)||u.search||u.hash||u.port||frequency!=='once')
+        fail('INVALID_TARGET','Use a YouTube channel address without extra parameters and one entry per person.');
+    }
     let targetId = string(a.targetId || '', 100, 'platform target ID', false);
     if(a.mode==='bot')targetId='';
     if(a.type==='x_follow'&&a.mode==='api'&&/^https:\/\/(www\.)?(x|twitter)\.com\/bullenciagahq\/?(?:[?#].*)?$/i.test(target)){

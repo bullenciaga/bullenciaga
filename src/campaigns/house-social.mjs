@@ -70,17 +70,12 @@ export async function addPost(store,env,c,data,now,fetcher=fetch){
   guard(c,now);
   if(!Object.hasOwn(activity,data.type)||Object.keys(data).some(k=>!['revision','type','target','points'].includes(k)))
     fail('INVALID_POST','Choose one supported X activity.');
-  const url=string(data.target,1200,'House post URL');
-  const post=url.match(/^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/(?:bullenciagahq|i(?:\/web)?)\/status\/(\d{1,25})\/?(?:[?#].*)?$/i)?.[1];
-  if(!post)fail('INVALID_TARGET','Paste the original @bullenciagahq post link.');
-  if(!env.CAMPAIGNS_X_BEARER||!env.CAMPAIGNS_X_CLIENT_ID||!env.CAMPAIGNS_X_CLIENT_SECRET||!env.CAMPAIGNS_TOKEN_KEY)fail('NOT_CONFIGURED','Connect the House X application first.',503);
+  const post=housePostID(data.target,env);
   if(c.doc.actions.some(x=>x.type===data.type&&(x.targetId===post||x.target?.match(/\/status\/(\d+)/)?.[1]===post)))fail('DUPLICATE_POST','This post already has that activity.',409);
   const [label,instructions]=activity[data.type];
   const action={type:data.type,mode:'api',label,instructions,id:'post-'+randomToken().slice(0,20).toLowerCase(),target:'https://x.com/bullenciagahq/status/'+post,targetId:post,frequency:'once',points:data.points};
   const added=validateCampaign({...c.doc,actions:[...c.doc.actions,action]}).actions.at(-1);
-  const lookup=await providerJSON('https://api.x.com/2/tweets/'+post+'?tweet.fields=author_id,referenced_tweets',{headers:{Authorization:'Bearer '+env.CAMPAIGNS_X_BEARER}},fetcher);
-  if(lookup.errors?.length||lookup.data?.id!==post||lookup.data?.author_id!==HOUSE_X||lookup.data.referenced_tweets?.some(t=>t.type==='retweeted'))
-    fail('INVALID_POST','X could not confirm an original post by @bullenciagahq.',409);
+  await lookupHousePost(post,env,fetcher);
   return store.transaction(()=>{
     const fresh=store.requireCampaign(c.id);const at=Date.now();guard(fresh,at);
     fresh.doc.actions.push({...added,addedAt:new Date(at).toISOString()});
@@ -88,4 +83,37 @@ export async function addPost(store,env,c,data,now,fetcher=fetch){
     store.log('owner','campaign.post-added',c.id,{post,type:added.type,points:added.points,revision:fresh.revision+1},at);
     return store.requireCampaign(c.id);
   });
+}
+
+function housePostID(value,env){
+  const url=string(value,1200,'House post URL');
+  const post=url.match(/^https:\/\/(?:www\.|mobile\.)?(?:x|twitter)\.com\/(?:bullenciagahq|i(?:\/web)?)\/status\/(\d{1,25})\/?(?:[?#].*)?$/i)?.[1];
+  if(!post)fail('INVALID_TARGET','Paste the original @bullenciagahq post link.');
+  if(!env.CAMPAIGNS_X_BEARER||!env.CAMPAIGNS_X_CLIENT_ID||!env.CAMPAIGNS_X_CLIENT_SECRET||!env.CAMPAIGNS_TOKEN_KEY)fail('NOT_CONFIGURED','Connect the House X application first.',503);
+  return post;
+}
+async function lookupHousePost(post,env,fetcher){
+  const lookup=await providerJSON('https://api.x.com/2/tweets/'+post+'?tweet.fields=author_id,referenced_tweets,created_at',{headers:{Authorization:'Bearer '+env.CAMPAIGNS_X_BEARER}},fetcher);
+  if(lookup.errors?.length||lookup.data?.id!==post||lookup.data?.author_id!==HOUSE_X||lookup.data.referenced_tweets?.some(t=>t.type==='retweeted'))
+    fail('INVALID_POST','X could not confirm an original post by @bullenciagahq.',409);
+  return lookup.data;
+}
+
+// Resolve all pre-priced activities together. The same operation works during a
+// draft's publication or once after launch, without changing any existing claim.
+export async function resolveLaunch(doc,url,env,fetcher=fetch){
+  const waiting=doc.actions.filter(a=>a.mode==='launch');
+  if(!waiting.length)fail('ALREADY_LINKED','There are no unlinked launch actions.',409);
+  const post=housePostID(url,env);
+  const target='https://x.com/bullenciagahq/status/'+post;
+  const actions=doc.actions.map(a=>a.mode==='launch'?{...a,target,targetId:post,mode:'api'}:a);
+  validateCampaign({...doc,actions});
+  const source=await lookupHousePost(post,env,fetcher);
+  if(!Number.isFinite(Date.parse(source.created_at))||Date.parse(source.created_at)>Date.now()+60000)
+    fail('INVALID_POST','X did not return a valid post time. Please check the post and retry.',409);
+  return {post,target,createdAt:new Date(source.created_at).toISOString(),ids:waiting.map(a=>a.id)};
+}
+export function attachLaunch(doc,launch){
+  const ids=new Set(launch.ids);
+  return {...doc,actions:doc.actions.map(a=>ids.has(a.id)?{...a,mode:'api',target:launch.target,targetId:launch.post,launchAt:launch.createdAt}:a)};
 }
