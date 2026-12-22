@@ -425,3 +425,109 @@ button.quiet:focus-visible,.text-link:focus-visible{outline-offset:1px}
   .action-body [data-caption],.proof-link input{font-size:16px}
   .x-task :is(.button,.text-link),.herd-share .text-link{min-height:44px}
 }
+
+/* Live giveaway and account controls */
+.page:has(.herd-live){padding-block:clamp(28px,3vw,52px) 56px}
+.page:has(.herd-live) .breadcrumb{margin-bottom:26px}
+.herd-live .detail-copy h1{margin-top:14px}
+.herd-live .detail-copy>p{margin-top:12px}
+.herd-live .entry-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.entry-heading>span{font-size:13px;color:var(--muted);white-space:nowrap}
+.herd-live .panel-top{padding:0 0 16px}
+.herd-live .panel-top h2{margin:0}
+.herd-live .stat-grid{margin:18px 0 0;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:16px 10px}
+.herd-live .stat-grid strong{font-variant-numeric:tabular-nums}
+.herd-live .stat-grid strong span{color:var(--muted);font-size:16px;letter-spacing:0}
+.herd-live .stat-grid small{display:block;margin-top:6px;letter-spacing:.065em;font-size:10px}
+.herd-live .join-box{padding:0 0 18px}
+.herd-live .join-box:has(.auth-start){padding-bottom:6px}
+.herd-live .join-box>p{margin-bottom:8px}
+.herd-live .join-box>small{font-size:13px;color:var(--muted)}
+.auth-start{display:grid;gap:2px}
+.auth-start .text-link{justify-self:center;min-height:44px;font-size:13px}
+.button.x-first{gap:10px;min-height:48px;font-size:15px;letter-spacing:0}
+.x-first .brand-x{width:17px}
+#account-dialog{width:min(440px,calc(100vw - 28px));padding:clamp(20px,5vw,32px)}
+#account-dialog h2{margin:12px 0}
+#account-dialog .dialog-close{width:44px;height:44px;top:8px;right:8px}
+#account-dialog p{font-size:14px;line-height:1.55}
+#account-dialog .connect-stack{margin:20px 0 0;gap:10px}
+#account-dialog .connect-stack .button{min-height:46px}
+#account-dialog .account-line{overflow-wrap:anywhere;gap:12px}
+#account-dialog .connect-stack+p,#account-dialog .auth-hint{margin:16px 0 0;color:var(--muted);font-size:13px}
+#account-dialog #newsletter-prefs{margin-top:16px}
+.herd-live .prize-channel{margin:2px 0 14px;gap:6px}
+.herd-live .prize-channel legend{padding-bottom:4px}
+.herd-live .prize-channel small{font-size:13px;line-height:1.5;color:var(--muted);margin-top:5px}
+.herd-live .check-label{margin:16px 0;gap:10px;font-size:13px}
+.herd-live .check-label :is(label,input){cursor:pointer}
+.herd-live .check-label input{width:18px;height:18px;margin:2px 0;accent-color:var(--ink)}
+.herd-live .check-label button{min-height:0;line-height:inherit;vertical-align:baseline}
+.herd-live .action-summary{min-height:68px;padding-block:14px}
+.herd-live .action-name{min-width:0;overflow-wrap:anywhere}
+.herd-live .action-name small{line-height:1.35;margin-top:4px}
+.herd-live .action-points{white-space:nowrap}
+.herd-live .action-body{padding-bottom:19px}
+.herd-live .action-body .button{font-size:13px;padding:10px 14px;min-height:44px;margin-top:0;gap:8px}
+.herd-live .action-body .status-message{padding:0;margin:12px 0 0;font-size:13px}
+.herd-live .action-body .proof-link summary{line-height:1.45;min-height:0;padding:12px 0}
+.herd-live .action-controls{gap:9px;margin-top:12px}
+.herd-live .action-body .existing-member{font-size:13px}
+.herd-live .bot-code>div{margin-top:0}
+.herd-live .bot-code p{margin:0}
+.herd-live .bot-code label{margin:0;font-size:13px}
+.herd-live .referral-box{border:0;padding-block:26px 8px}
+.herd-live .referral-box p{font-size:14px;line-height:1.55;margin-bottom:10px}
+.herd-live .referral-box small{font-size:13px;color:var(--muted)}
+.referral-link{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.referral-link input{flex:1 1 190px;min-width:0;font-size:14px}
+.referral-link .button{min-height:44px}
+@media(min-width:1000px) and (min-height:900px){
+  .herd-live>section:first-child:not(:has(details[open],.notice)){position:sticky;top:20px}
+}
+@media(max-width:760px){
+  .page:has(.herd-live){padding-block:10px 38px}
+  .herd-live.detail-layout{gap:22px}
+  .herd-live .detail-copy h1{margin-top:8px}
+  .herd-live .detail-copy>p{margin-top:8px}
+  .herd-live .join-box.before-entry{border:0;padding:10px 0 18px}
+  .herd-live .join-box.before-entry:has(.auth-start){padding-bottom:0}
+  .herd-live .join-box.before-entry .prize-channel{border-top:1px solid var(--line);padding-top:8px}
+  .herd-live .pass-meta{padding-top:2px;gap:0 10px}
+  .herd-live .pass-meta .text-link{min-height:44px}
+  .herd-live .draw-window{margin:2px 0 0}
+  .herd-live .prize-details{margin:0}
+  .herd-live .prize-details>summary{min-height:44px;padding:12px 0}
+  .herd-live .panel-top{padding-bottom:14px}
+  .herd-live .panel-top:has(+.entry-actions){border-bottom:1px solid var(--line)}
+  .herd-live .action-body :is(input:not([type=radio]),textarea),.referral-link input{font-size:16px}
+  .herd-live .action-controls .button{flex:auto}
+  .herd-live .action-summary{gap:14px}
+  .herd-live .action-name strong{line-height:1.35}
+  .herd-live .action-name small{font-size:12px}
+  .herd-live .referral-link .button{width:100%}
+}
+@media(max-width:355px){
+  .herd-live .action-summary{gap:9px}
+  .herd-live .stat-grid{column-gap:6px}
+  .herd-live .stat-grid small{letter-spacing:0}
+  .herd-live .pass-meta .text-link{font-size:12px}
+}
+.herd-live :is(.entry-panel,.action-summary,.referral-box){scroll-margin-top:16px}
+.herd-live .prize-channel .text-link{justify-self:start;min-height:40px;font-size:13px}
+.member-links{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;font-size:13px}
+.member-links small{color:var(--muted);font-size:inherit}
+.member-links .text-link{display:inline-flex;align-items:center;min-height:40px}
+.herd-live .quote-picks textarea{min-height:105px;field-sizing:content}
+.herd-live .quote-picks .compose-controls{margin-block:12px}
+.herd-live .x-task [data-connect].light{font-size:13px;background:transparent;border-color:transparent;text-decoration:underline;text-underline-offset:3px;padding-inline:0}
+.herd-live .x-task .action-controls:has([data-claim]:not([hidden])){align-items:center;justify-content:space-between;gap:16px}
+.herd-live .x-task [data-claim]{flex:auto}
+@media(max-width:760px){
+  .herd-live .x-task [data-connect].light{flex:none}
+  .herd-live .quote-picks textarea{min-height:122px}
+  .herd-live .prize-channel .text-link{min-height:44px}
+}
+.action-body .reply-name{margin:14px 0 6px;font-size:13px}
+.reply-name input{width:100%;margin-top:7px;display:block;font-size:16px}
+.reply-name+small{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin-bottom:12px}

@@ -35,7 +35,8 @@ if(process.env.CAMPAIGN_TEST_AUTOMATIC==='1'){
   ]}));
 }
 if(process.env.CAMPAIGN_TEST_SOCIAL==='1'){
-  if(process.env.CAMPAIGN_TEST_HERD==='1')Object.assign(h.env,{CAMPAIGNS_DISCORD_CLIENT_ID:'test-client',CAMPAIGNS_DISCORD_CLIENT_SECRET:'fixture',CAMPAIGNS_AUTH_URL:'https://abcdefghijklmnopqrst.supabase.co',CAMPAIGNS_AUTH_PUBLISHABLE_KEY:'sb_publishable_test_key'});
+  Object.assign(h.env,{CAMPAIGNS_DISCORD_CLIENT_ID:'test-client',CAMPAIGNS_DISCORD_CLIENT_SECRET:'fixture'});
+  if(process.env.CAMPAIGN_TEST_HERD==='1')Object.assign(h.env,{CAMPAIGNS_AUTH_URL:'https://abcdefghijklmnopqrst.supabase.co',CAMPAIGNS_AUTH_PUBLISHABLE_KEY:'sb_publishable_test_key'});
   // All provider actions in this fixture are local. Never send messages or publish posts.
   Object.assign(h.env,{CAMPAIGNS_X_CLIENT_ID:'fixture-client',CAMPAIGNS_X_CLIENT_SECRET:'fixture-secret',CAMPAIGNS_X_BEARER:'fixture-bearer'});
   const auth=h.env.CONTROL_AUTH.fetch;

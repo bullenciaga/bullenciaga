@@ -35,11 +35,24 @@ export async function checkHerdIntents(page,snap){
     const url=new URL(await link('x_'+id).getAttribute('href'));
     assert.equal(url.origin+url.pathname,'https://x.com/intent/'+path);assert.equal(url.searchParams.get(key),value);
   }
-  await button('reply').click();await popup('x_reply');
+  await button('reply').click();
+  const fieldName=page.locator('[data-reply]');
+  assert.equal(await link('x_reply').isVisible(),false);
+  await fieldName.fill('#giveaway');
+  assert.equal(await link('x_reply').isVisible(),false);
+  await fieldName.fill('Ferdinand');
+  const reply=new URL(await link('x_reply').getAttribute('href'));
+  assert.equal(reply.searchParams.get('in_reply_to'),'987654321');
+  assert.equal(reply.searchParams.get('text').trim().replace(/\s+/g,' '),'Ferdinand #giveaway');
+  await popup('x_reply');
   await button('quote').click();
   assert.equal(await link('x_quote').isVisible(),false);
   await page.locator('[data-picks] label').filter({hasText:'#759'}).click();
   const caption='#759. ghosted my portfolio too. 🔥 & 🐂 #giveaway';
+  await page.locator('[data-caption]').fill('Just my pick');
+  assert.match(new URL(await link('x_quote').getAttribute('href')).searchParams.get('text'),/#giveaway$/);
+  await page.locator('[data-caption]').fill('#giveaway');
+  assert.equal(await link('x_quote').isVisible(),false);
   await page.locator('[data-caption]').fill(caption);
   const url=new URL(await link('x_quote').getAttribute('href'));
   assert.equal(url.searchParams.get('url'),'https://x.com/bullenciagahq/status/987654321');
@@ -70,4 +83,50 @@ export async function checkHerdIntents(page,snap){
   await button('reply').filter({hasText:'✓ 1'}).waitFor();
   assert.equal(claims,3);
   assert.equal(await page.locator('.stat-grid strong').first().textContent(),'6');
+}
+
+// A returning X account should reach its existing entries in one click. No new
+// join, action verification, or social authorization happens on page load.
+export async function checkHerdSignIn(page,snap){
+  const base=new URL(page.url()).origin;
+  assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
+  await page.context().clearCookies();
+  const writes=[];
+  page.on('request',req=>{
+    if(req.method()!=='GET')writes.push(new URL(req.url()).pathname);
+  });
+  const primary=page.locator('#join-x');
+  await page.goto(base+'/campaigns/herd');
+  for(const width of [1440,390,320]){
+    const height=width===320?640:844;
+    await page.setViewportSize({width,height});
+    await primary.waitFor();
+    await page.waitForFunction(mobile=>!!document.querySelector('.detail-copy #join-x')===mobile,width<=760);
+    const rect=await primary.boundingBox();
+    assert.ok(rect.y>=0&&rect.y+rect.height<height);
+    assert.equal(await page.locator('.stat-grid').count(),0);
+    await snap('guest-x-'+width);
+  }
+  await page.locator('#join-signin').click();
+  assert.equal(await page.locator('.connect-stack button').first().getAttribute('data-oauth'),'x');
+  assert.equal(await page.locator('.connect-stack [data-oauth=discord]').isVisible(),true);
+  assert.equal(await page.locator('.connect-stack [data-wallet=phantom]').isVisible(),true);
+  await page.locator('#account-dialog .dialog-close').click();
+  assert.deepEqual(writes,[]);
+  await page.route('https://x.com/i/oauth2/authorize**',route=>{
+    const params=new URL(route.request().url()).searchParams;
+    return route.fulfill({status:302,headers:{location:base+'/campaigns/api/oauth/x/callback?error=access_denied&state='+encodeURIComponent(params.get('state'))}});
+  },{times:1});
+  await primary.click();
+  await page.getByText('Sign-in was cancelled.',{exact:true}).waitFor();
+  await page.locator('[data-expand=x-reply]').click();
+  await page.locator('[data-reply]').fill('Ferdinand');
+  await primary.click();
+  await page.locator('.stat-grid strong').first().waitFor();
+  assert.equal(await page.locator('.stat-grid strong').first().innerText(),'6');
+  // This account already earned its reply. The draft must not re-open a completed claim.
+  assert.equal(await page.locator('[data-expand=x-reply]').getAttribute('aria-expanded'),'true');
+  assert.equal(await page.locator('[data-claim=x-reply]').isDisabled(),true);
+  assert.equal(await page.locator('[data-reply]').count(),0);
+  assert.deepEqual(writes,['/campaigns/api/oauth/x/start','/campaigns/api/oauth/x/start']);
 }

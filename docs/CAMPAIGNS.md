@@ -281,6 +281,18 @@ The example before launch is a local simulation. It never requests private
 draft data. The previous unused Guest Pass slug redirects to this URL.
 After publication, the same URL displays the public campaign.
 
+On the live HERD page, Continue with X starts the existing read-only sign-in
+flow after a click. Email, connected platforms and detected wallets remain
+available under the other sign-in options. Sign-in never enrolls an entrant.
+The user chooses how to be contacted, accepts the rules and joins separately.
+Returning participants should use the same sign-in as before.
+
+The reply composer asks for a bull name. The campaign includes #giveaway in
+the outgoing reply or quote and avoids sending a tag-only draft. Entrants can
+still edit text on X or verify a post created elsewhere. The verifier checks
+authorship, the original reference and time. It does not evaluate wording
+or enforce a hashtag. Existing claims and their point values are unchanged.
+
 The owner studio offers a caption and link. Post the text with its URL and no
 separate media attachment. Paste the original House post URL into Link the
 launch post, then confirm. Opening on publication shifts the saved duration
