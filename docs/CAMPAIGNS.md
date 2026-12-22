@@ -272,3 +272,33 @@ no real messages, social actions, newsletter subscribers or entries are created.
 - [Telegram getChatMember](https://core.telegram.org/bots/api#getchatmember).
 - [Meta's Instagram API collection](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api): professional account access and comment permissions.
 - [YouTube API developer policies](https://developers.google.com/youtube/terms/developer-policies#f.-user-experience).
+
+## HERD campaign 1.5
+
+The permanent share URL is https://bullenciaga.com/campaigns/herd. It serves
+fixed, public Open Graph and large X card tags with the House artwork.
+The example before launch is a local simulation. It never requests private
+draft data. The previous unused Guest Pass slug redirects to this URL.
+After publication, the same URL displays the public campaign.
+
+The owner studio offers a caption and link. Post the text with its URL and no
+separate media attachment. Paste the original House post URL into Link the
+launch post, then confirm. Opening on publication shifts the saved duration
+to start now. Uncheck that option to retain the selected dates. The verifier
+resolves the post author, ID and time on X before committing any changes.
+Three pre-priced, one-time X actions can share that single post. A quote of
+the original can qualify from its creation time, including the handoff gap.
+If the owner publishes early the waiting steps cannot award points until a
+valid URL is attached. Linking is atomic and allowed once. Other post bonuses
+continue to work independently.
+
+The YouTube action records only a channel visit. Subscribing is optional and
+the campaign does not claim to verify a subscriber. The artwork question uses
+the existing server-side accepted-answer check. Check each platform's current
+promotional rules before opening participation. No announcement, approval of
+platform terms, messaging, prize transfer or draw is triggered by deployment.
+
+To regenerate the preview, run node scripts/campaigns/herd-card.mjs with
+Playwright available. The card uses the three existing collection images and
+the House webfont. The participant view reuses the homepage X, Discord and
+YouTube marks, Telegram's official t_logo.svg and the on display. framing mark.

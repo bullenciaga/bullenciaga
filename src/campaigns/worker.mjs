@@ -1,4 +1,4 @@
-import {houseBot, startBotCheck, checkBot, addPost, checkHouseX} from './house-social.mjs';
+import {houseBot, startBotCheck, checkBot, addPost, checkHouseX, resolveLaunch, attachLaunch} from './house-social.mjs';
 import { ACTIONS, VERSION, fail, CampaignError, validateCampaign, canEnter, periodFor, randomToken, sha, b64, unb64, encode, decode58, string, selectWinners, normalizeAnswer } from './model.mjs';
 import { CampaignStore } from './store.mjs';
 import { PROVIDERS, capabilities, exchange, seal, accessToken, verifyAction, verifyPublicXIdentity } from './providers.mjs';
@@ -139,6 +139,7 @@ export class CampaignLedger {
     if(!act||method!=='POST')fail('NOT_FOUND','Not found.',404);
     const a=c.doc.actions.find(x=>x.id===act[1]);if(!a)fail('NOT_FOUND','Action not found.',404);
     canEnter(c,now);this.member(c,user);const period=periodFor(a,c.doc,now);
+    if(a.mode==='launch')fail('AWAITING_POST','The launch post has not been linked yet. Check back soon.',409);
     if(act[2]==='challenge'){
       if(a.type==='telegram'&&a.mode==='bot')return json(await startBotCheck(s,this.env,c,a,user,now));
       if(a.type!=='instagram_comment'||a.mode!=='api')fail('NOT_FOUND','Challenge not available for this action.',404);
@@ -332,6 +333,23 @@ export class CampaignLedger {
     }
     const match=path.match(/^\/campaigns\/([a-z0-9-]+)(?:\/(.*))?$/);if(!match)fail('NOT_FOUND','Not found.',404);
     const c=s.requireCampaign(match[1]),part=match[2]||'';
+    if(part==='launch-post'&&method==='POST'){
+      const data=await body(request);
+      const guard=current=>{
+        if(!current.commitment||current.snapshot||!['live','paused'].includes(current.status)||Date.parse(current.doc.endsAt)<=Date.now())
+          fail('NOT_EDITABLE','Link a launch post only on an open or paused campaign.',409);
+        if(data.revision!==current.revision)fail('EDIT_CONFLICT','Reload the updated campaign.',409);
+      };
+      guard(c);
+      const launch=await resolveLaunch(c.doc,data.target,this.env);
+      s.transaction(()=>{
+        const fresh=s.requireCampaign(c.id);guard(fresh);
+        const doc=attachLaunch(fresh.doc,launch);
+        s.run('UPDATE campaigns SET doc=?,revision=revision+1,updated_at=? WHERE id=?',JSON.stringify(doc),now,c.id);
+        s.log('owner','campaign.launch-post',c.id,{post:launch.post,actions:launch.ids},now);
+      });
+      return json(publicCampaign(s.campaign(c.id),s.stats(c.id),true));
+    }
     if(part==='post'&&method==='POST'){
       const updated=await addPost(s,this.env,c,await body(request),now);
       return json(publicCampaign(updated,s.stats(updated.id),true));
@@ -342,7 +360,10 @@ export class CampaignLedger {
       s.transaction(()=>{
         const fresh=s.requireCampaign(c.id);if(data.revision!==fresh.revision)fail('EDIT_CONFLICT','Someone saved a newer version. Reload before editing.',409);
         if(fresh.commitment){
-          for(const [i,a] of fresh.doc.actions.entries())if(a.addedAt&&doc.actions[i])doc.actions[i].addedAt=a.addedAt;
+          for(const [i,a] of fresh.doc.actions.entries())if(doc.actions[i]){
+            if(a.addedAt)doc.actions[i].addedAt=a.addedAt;
+            if(a.launchAt)doc.actions[i].launchAt=a.launchAt;
+          }
         }
         if(fresh.commitment){const mutable=new Set(['title','description','cover']);for(const k of Object.keys(doc))if(!mutable.has(k)&&JSON.stringify(doc[k])!==JSON.stringify(fresh.doc[k]))fail('RULES_LOCKED','Published rules, dates, actions and prizes are locked. Duplicate the campaign to change them.',409);}
         const clash=s.campaign(doc.slug);if(clash&&clash.id!==c.id)fail('SLUG_TAKEN','That campaign link is already in use.',409);
@@ -356,6 +377,9 @@ export class CampaignLedger {
     }
     if(part==='status'&&method==='POST'){
       const data=await body(request);if(!['live','paused','closed'].includes(data.status))fail('INVALID_STATUS','Choose live, paused or closed.');
+      if(data.revision!==c.revision)fail('EDIT_CONFLICT','Reload the updated campaign.',409);
+      if((data.launchURL||data.startNow)&&(c.status!=='draft'||data.status!=='live'))fail('INVALID_STATUS','Launch settings apply only when publishing a draft.',409);
+      const launch=data.launchURL?await resolveLaunch(c.doc,data.launchURL,this.env):null;
       if(data.status==='live'&&c.doc.actions.some(a=>a.mode==='bot'))await houseBot(this.env,'ready');
       let seed=c.seed,commitment=c.commitment;if(!seed){seed=randomToken();commitment=await sha(seed);}
       s.transaction(()=>{
@@ -363,6 +387,13 @@ export class CampaignLedger {
         if(fresh.snapshot || fresh.status==='closed')fail('CLOSED','Closed campaigns cannot be reopened. Duplicate it for a new round.',409);
         if(fresh.status==='draft'&&data.status!=='live')fail('INVALID_STATUS','Publish a draft before pausing or closing it.',409);
         if(data.status==='live'){
+          if(data.startNow===true){
+            const duration=Date.parse(fresh.doc.endsAt)-Date.parse(fresh.doc.startsAt);
+            if(!(duration>0&&duration<=366*86400000))fail('INVALID_DATES','Check the duration.');
+            fresh.doc.startsAt=new Date(now).toISOString();
+            fresh.doc.endsAt=new Date(now+duration).toISOString();
+          }
+          if(launch)fresh.doc=attachLaunch(fresh.doc,launch);
           if(fresh.doc.rules.length<40 || fresh.doc.eligibility.length<10 || fresh.doc.privacy.length<30)fail('RULES_REQUIRED','Add campaign rules, eligibility and a privacy notice before publishing.');
           if([fresh.doc.rules,fresh.doc.eligibility,fresh.doc.privacy].some(text=>/^draft\b/i.test(text.trim())))fail('DRAFT_RULES','Replace the draft rules, eligibility and privacy text with final campaign details before publishing.');
           if(fresh.doc.prizes.some(p=>/^(?:choose the prize before launch|prize to be announced|prize pending|tbd|tba|new prize|your next house prize)$/i.test(p.name.trim())))fail('PRIZE_REQUIRED','Replace the placeholder with the prize before publishing.',409);
@@ -372,7 +403,9 @@ export class CampaignLedger {
           if(fresh.doc.actions.some(a=>a.type==='x_like'&&a.mode==='api')&&!capabilities(this.env).x.oauth)fail('CONNECTION_REQUIRED','Automatic X likes require OAuth user access. Use organizer review until that connection is configured.',409);
           if(fresh.doc.actions.some(a=>a.mode==='confirmation')&&(!emailConfigured(this.env)||!this.env.CAMPAIGNS_TOKEN_KEY))fail('CONNECTION_REQUIRED','Configure email verification and encrypted storage before using confirmed newsletter entries.',409);
         }
-        s.run('UPDATE campaigns SET status=?,seed=?,commitment=?,revision=revision+1,updated_at=? WHERE id=?',data.status,seed,commitment,now,c.id);s.log('owner','campaign.'+data.status,c.id,{commitment},now);
+        s.run('UPDATE campaigns SET status=?,seed=?,commitment=?,doc=?,revision=revision+1,updated_at=? WHERE id=?',data.status,seed,commitment,JSON.stringify(fresh.doc),now,c.id);
+        if(launch)s.log('owner','campaign.launch-post',c.id,{post:launch.post,actions:launch.ids},now);
+        s.log('owner','campaign.'+data.status,c.id,{commitment},now);
       });return json(publicCampaign(s.campaign(c.id),s.stats(c.id),true));
     }
     if(part==='entries'&&method==='GET'){

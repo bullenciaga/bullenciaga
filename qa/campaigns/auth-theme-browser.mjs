@@ -28,7 +28,7 @@ try{
   await page.getByRole('button',{name:'Close',exact:true}).click();await page.setViewportSize({width:320,height:700});await capture('landing-mobile-320');
   const fresh=await browser.newContext({viewport:{width:390,height:844},colorScheme:'light'}),freshPage=await fresh.newPage();
   await freshPage.addInitScript(()=>{Object.defineProperty(window,'localStorage',{get(){throw new Error('blocked');}});});
-  await freshPage.goto(base+'/campaigns/preview');await freshPage.getByRole('heading',{name:'The Guest Pass'}).waitFor();assert.equal(await freshPage.locator('html').getAttribute('data-theme'),'dark');
+  await freshPage.goto(base+'/campaigns/preview');await freshPage.getByRole('heading',{name:'Take a Bull Home'}).waitFor();assert.equal(await freshPage.locator('html').getAttribute('data-theme'),'dark');
   await freshPage.getByRole('button',{name:'Switch to light mode'}).click();assert.equal(await freshPage.locator('html').getAttribute('data-theme'),'light');
   assert.deepEqual(errors,[]);console.log(JSON.stringify({ok:true,flows:['default-dark','light-preference-persists','email-request','masked-address','invalid-code','email-session','logout','390px-dialogs','320px-header','blocked-storage-fallback'],screenshots:out}));
 }finally{await browser.close();}
