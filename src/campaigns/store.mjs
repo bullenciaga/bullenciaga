@@ -1,7 +1,9 @@
-import { fail, randomToken } from './model.mjs';
+import { fail, randomToken, campaignWindow } from './model.mjs';
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS campaigns(id TEXT PRIMARY KEY,slug TEXT NOT NULL UNIQUE,doc TEXT NOT NULL,status TEXT NOT NULL,revision INTEGER NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,seed TEXT,commitment TEXT,snapshot TEXT,draw TEXT);
+CREATE TABLE IF NOT EXISTS campaign_thresholds(campaign_id TEXT PRIMARY KEY, reached_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS winner_contacts(campaign_id TEXT NOT NULL,user_id TEXT NOT NULL,channel TEXT NOT NULL,sealed TEXT NOT NULL,PRIMARY KEY(campaign_id,user_id));
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT NOT NULL,created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS identities(provider TEXT NOT NULL,subject TEXT NOT NULL,user_id TEXT NOT NULL,label TEXT NOT NULL,tokens TEXT,PRIMARY KEY(provider,subject),UNIQUE(user_id,provider));
 CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires_at INTEGER NOT NULL);
@@ -22,7 +24,32 @@ export class CampaignStore {
   all(q,...args){return this.sql.exec(q,...args).toArray();}
   one(q,...args){return this.all(q,...args)[0] || null;}
   run(q,...args){return this.sql.exec(q,...args);}
-  campaign(id){const r=this.one('SELECT * FROM campaigns WHERE id=? OR slug=?',id,id);if(r)r.doc=JSON.parse(r.doc);return r;}
+  campaign(id){
+    const c=this.one('SELECT * FROM campaigns WHERE id=? OR slug=?',id,id);
+    if(!c)return null;
+    c.doc=JSON.parse(c.doc);
+    if(c.doc.minimumEntrants){
+      const stamp=this.one('SELECT reached_at FROM campaign_thresholds WHERE campaign_id=?',c.id);
+      c.window=campaignWindow(c,this.qualifiedCount(c.id),stamp?.reached_at);
+      // The time gate operates even with no browser open and no timer worker.
+      if(c.window.phase==='closed')c.status='closed';
+    }
+    return c;
+  }
+  qualifiedCount(id){
+    return this.one("SELECT count(DISTINCT e.user_id) AS n FROM entries e JOIN members m ON m.campaign_id=e.campaign_id AND m.user_id=e.user_id WHERE e.campaign_id=? AND e.status='approved' AND e.points>0 AND m.disqualified=0",id).n;
+  }
+  // Call only in the same SQLite transaction as the eligibility change.
+  syncThreshold(c,now=Date.now()){
+    if(!c.doc.minimumEntrants||c.snapshot)return;
+    const count=this.qualifiedCount(c.id);
+    if(count>=c.doc.minimumEntrants){
+      const first=this.one('INSERT INTO campaign_thresholds(campaign_id,reached_at) VALUES(?,?) ON CONFLICT(campaign_id) DO NOTHING RETURNING reached_at',c.id,now);
+      if(first)this.log('system','minimum.reached',c.id,{count,finalDay:now>=Date.parse(c.doc.endsAt)},now);
+    }else if(this.one('DELETE FROM campaign_thresholds WHERE campaign_id=? RETURNING reached_at',c.id)){
+      this.log('system','minimum.lost',c.id,{count},now);
+    }
+  }
   requireCampaign(id){const r=this.campaign(id);if(!r)fail('NOT_FOUND','Campaign not found.',404);return r;}
   log(actor,operation,subject,detail={},now=Date.now()){this.run('INSERT INTO audit(at,actor,operation,subject,detail) VALUES(?,?,?,?,?)',now,actor,operation,subject,JSON.stringify(detail));}
   rate(key,limit,now,period=60000){

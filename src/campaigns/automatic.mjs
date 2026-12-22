@@ -44,7 +44,7 @@ export async function verifyInstagramComment(action,challenge,campaign,env,fetch
     for(const comment of result.data){
       const created=Date.parse(comment.timestamp),from=comment.from;
       if(!String(comment.text||'').split(/\s+/).includes(challenge.code)||String(from?.username||'').toLowerCase()!==challenge.username||comment.hidden===true)continue;
-      if(!/^\d{1,25}$/.test(String(comment.id))||!/^\d{1,25}$/.test(String(from?.id))||!Number.isFinite(created)||created<challenge.createdAt||created>now+30000||created<Date.parse(campaign.startsAt)||created>=Date.parse(campaign.endsAt)||(action.frequency==='daily'&&periodFor(action,campaign,created)!==periodFor(action,campaign,now)))continue;
+      if(!/^\d{1,25}$/.test(String(comment.id))||!/^\d{1,25}$/.test(String(from?.id))||!Number.isFinite(created)||created<challenge.createdAt||created>now+30000||created<Date.parse(campaign.startsAt)||created>=(campaign.endsAt===null?Infinity:Date.parse(campaign.endsAt))||(action.frequency==='daily'&&periodFor(action,campaign,created)!==periodFor(action,campaign,now)))continue;
       return {verified:true,key:'instagram:'+comment.id,identity:{subject:String(from.id),label:from.username},proof:{method:'instagram-comment-code',commentId:String(comment.id),targetId:action.targetId,subject:String(from.id),checkedAt:now}};
     }
     if(!result.paging?.next)return {verified:false};

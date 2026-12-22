@@ -397,3 +397,138 @@ test('HERD cards are rendered for direct GET requests, with private data and own
     assert.ok(!(await r.text()).includes('take-a-bull-home-v1'));
   }
 });
+
+const timed=(name,fn)=>local(name,async h=>{
+  const real=Date.now;
+  let now=real();
+  Date.now=()=>now;
+  try{
+    const c=await publish(h,campaign({minimumEntrants:25,prizes:[{name:'Test',quantity:3}]}));
+    const deadline=Date.parse(c.endsAt);
+    async function add(approved=true){
+      const u=await h.user();
+      assert.equal((await join(h,c,u)).status,200);
+      if(approved)assert.equal((await claim(h,c,u,'free')).value.points,1);
+      return u;
+    }
+    const admin=(part,data)=>h.request('/admin/campaigns/'+c.id+'/'+part,{method:'POST',data,admin:true});
+    const read=async()=>(await h.request('/campaigns/'+c.slug)).value;
+    const draw=()=>admin('draw',{confirm:c.slug});
+    const seed=async count=>{const users=[];while(count--)users.push(await add());return users;};
+    await fn({h,c,add,admin,seed,read,draw,deadline,at:x=>{now=x;}});
+  }finally{Date.now=real;}
+});
+timed('25 distinct approved entrants before the deadline close on schedule, never earlier',async({c,seed,admin,read,deadline,at,draw})=>{
+  await seed(25);
+  const a=await read();
+  assert.equal(a.window.qualified,25);assert.equal(a.window.phase,'scheduled');assert.equal(a.window.closesAt,c.endsAt);
+  assert.equal((await admin('status',{revision:c.revision,status:'closed'})).value.error,'WINDOW_ACTIVE');
+  at(deadline-1);assert.equal((await draw()).value.error,'WINDOW_ACTIVE');
+  at(deadline);
+  assert.equal((await read()).status,'closed');
+  const r=await draw();assert.equal(r.status,200);assert.equal(r.value.winners.length,3);
+  assert.equal(new Set(r.value.winners.map(w=>w.participant)).size,3);
+  assert.equal(r.value.snapshot.minimum,25);
+  assert.deepEqual((await draw()).value,r.value);
+});
+timed('the 25th person starts one persistent 24-hour window after a missed deadline',async({h,c,seed,admin,read,deadline,at,draw,add})=>{
+  const users=await seed(24);
+  const more=await claim(h,c,users[0],'creative');
+  await admin('review',{entryId:more.value.id,status:'approved'});
+  const extra=await add(false);
+  h.ledger.store.run('UPDATE sessions SET expires_at=? WHERE user_id=?',deadline+3*86400000,extra.id);
+  assert.equal((await read()).stats.points,34);
+  assert.equal((await read()).window.qualified,24);
+  at(deadline);
+  let page=await read();assert.equal(page.status,'live');assert.equal(page.window.phase,'extended');assert.equal(page.window.closesAt,null);
+  assert.equal((await admin('status',{revision:c.revision,status:'closed'})).value.error,'WINDOW_ACTIVE');
+  assert.equal((await draw()).value.error,'WINDOW_ACTIVE');
+  at(deadline+7200000);
+  const stamp=Date.now(),end=stamp+86400000;
+  const results=await Promise.all([claim(h,c,extra,'free'),claim(h,c,extra,'free')]);
+  assert.equal(results.filter(x=>x.value.duplicate).length,1);
+  page=await read();
+  assert.equal(page.window.qualified,25);assert.equal(page.window.phase,'final');
+  assert.equal(Date.parse(page.window.reachedAt),stamp);assert.equal(Date.parse(page.window.closesAt),end);
+  assert.equal(page.endsAt,c.endsAt);
+  at(end-1);await add();assert.equal((await read()).window.qualified,26);
+  assert.equal(Date.parse((await read()).window.closesAt),end);
+  assert.equal((await draw()).value.error,'WINDOW_ACTIVE');
+  at(end);assert.equal((await read()).status,'closed');
+  assert.equal((await claim(h,c,extra,'creative')).value.error,'CAMPAIGN_NOT_OPEN');
+  assert.equal((await join(h,c,await h.user())).value.error,'CAMPAIGN_NOT_OPEN');
+  const r=await draw();assert.equal(r.value.snapshot.rows.length,26);assert.equal(r.value.snapshot.closedAt,new Date(end).toISOString());
+  assert.equal(h.ledger.store.all("SELECT * FROM audit WHERE operation='minimum.reached'").length,1);
+});
+timed('manual approval qualifies a pending member. Revocation and exclusion cannot leave an invalid draw',async({h,c,seed,admin,read,deadline,at,draw,add})=>{
+  const users=await seed(24),u=await add(false);
+  const pending=await claim(h,c,u,'creative');
+  at(deadline+500);
+  assert.equal((await read()).window.phase,'extended');
+  await admin('review',{entryId:pending.value.id,status:'approved'});
+  assert.equal((await read()).window.phase,'final');
+  at(deadline+1000);
+  await admin('review',{entryId:pending.value.id,status:'revoked',note:'test'});
+  assert.equal((await read()).window.phase,'extended');
+  at(deadline+1500);await add();
+  const end=Date.parse((await read()).window.closesAt);
+  assert.equal(end,deadline+1500+86400000);at(end);
+  assert.equal((await read()).status,'closed');
+  await admin('disqualify',{userId:users[0].id,reason:'test exclusion'});
+  assert.equal((await read()).window.qualified,24);
+  assert.equal((await read()).window.phase,'extended');
+  assert.equal((await draw()).value.error,'WINDOW_ACTIVE');
+  at(end+1);await add();
+  assert.equal(Date.parse((await read()).window.closesAt),end+1+86400000);
+});
+timed('a paused extension can resume beyond the original deadline and does not reset the clock',async({h,c,seed,admin,read,deadline,at,add})=>{
+  await seed(24);at(deadline+1);
+  const pause=await admin('status',{status:'paused',revision:c.revision});
+  assert.equal(pause.value.status,'paused');
+  const u=await h.user();
+  assert.equal((await join(h,pause.value,u)).value.error,'CAMPAIGN_NOT_OPEN');
+  const resume=await admin('status',{status:'live',revision:pause.value.revision});
+  assert.equal(resume.value.window.phase,'extended');
+  await join(h,resume.value,u);
+  await claim(h,c,u,'free');
+  assert.equal((await read()).window.phase,'final');
+});
+local('verified prize channels are campaign-bound, hidden from public proof and visible to owner only for drawn winners',async h=>{
+  xReady(h);
+  const c=await publish(h,campaign({winnerContact:true})),store=h.ledger.store;
+  const contacts='/admin/campaigns/'+c.id+'/winner-contacts';
+  const user=await h.user();
+  const enroll=(u,channel)=>h.request('/campaigns/'+c.slug+'/join',{method:'POST',data:{accepted:true,revision:c.revision,contactChannel:channel,contact:'unverified@example.test'},cookie:u.cookie});
+  assert.equal((await enroll(user,'x')).value.error,'CONTACT_REQUIRED');
+  assert.equal((await enroll(user,'email')).value.error,'CONTACT_REQUIRED');
+  const {offerEmail}=await import('../src/campaigns/prize-contact.mjs');
+  store.identify('email','fixture-identity','m…@example.test',user.id);
+  await offerEmail(store,h.env,c.slug,user.id,'member@example.test');
+  assert.equal((await enroll(user,'email')).status,200);
+  assert.equal(store.one("SELECT count(*) n FROM challenges WHERE kind='contact'").n,0);
+  const x=await h.user();store.identify('x','1234','member_x',x.id);
+  assert.equal((await enroll(x,'x')).status,200);
+  await claim(h,c,user,'free');await claim(h,c,x,'free');
+  assert.equal((await h.request(contacts)).status,401);
+  assert.equal((await h.request(contacts,{admin:true})).status,409);
+  assert.ok(store.all('SELECT contact FROM members').every(m=>!m.contact));
+  assert.ok(!JSON.stringify(store.all('SELECT * FROM winner_contacts')).includes('member@example.test'));
+  await h.request('/admin/campaigns/'+c.id+'/status',{admin:true,method:'POST',data:{revision:c.revision,status:'closed'}});
+  const result=await h.request('/admin/campaigns/'+c.id+'/draw',{admin:true,method:'POST',data:{confirm:c.slug}});
+  assert.equal(result.status,200);
+  assert.doesNotMatch(JSON.stringify(result.value),/member_x|example.test/);
+  const winners=(await h.request(contacts,{admin:true})).value.contacts;
+  assert.deepEqual(winners.map(x=>x.address).sort(),['@member_x','member@example.test']);
+  assert.equal((await h.request('/campaigns/'+c.slug+'/winner-contacts',{cookie:x.cookie})).status,404);
+});
+local('published thresholds and the winner channel requirement cannot be removed by omission',async h=>{
+  xReady(h);
+  const c=await publish(h,campaign({minimumEntrants:25,winnerContact:true}));
+  for(const key of ['minimumEntrants','winnerContact']){
+    const edit={...c};delete edit[key];
+    const response=await h.request('/admin/campaigns/'+c.id,{method:'PUT',admin:true,data:edit});
+    assert.equal(response.value.error,'RULES_LOCKED');
+  }
+  assert.throws(()=>validateCampaign(campaign({minimumEntrants:1})));
+  assert.throws(()=>validateCampaign(campaign({minimumEntrants:23.5})));
+});

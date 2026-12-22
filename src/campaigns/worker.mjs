@@ -1,5 +1,6 @@
+import {offerEmail, channels, verifiedContact, keepContact, winnerContacts} from './prize-contact.mjs';
 import {houseBot, startBotCheck, checkBot, addPost, checkHouseX, resolveLaunch, attachLaunch} from './house-social.mjs';
-import { ACTIONS, VERSION, fail, CampaignError, validateCampaign, canEnter, periodFor, randomToken, sha, b64, unb64, encode, decode58, string, selectWinners, normalizeAnswer } from './model.mjs';
+import { ACTIONS, VERSION, cutoffFor, verificationTerms, fail, CampaignError, validateCampaign, canEnter, periodFor, randomToken, sha, b64, unb64, encode, decode58, string, selectWinners, normalizeAnswer } from './model.mjs';
 import { CampaignStore } from './store.mjs';
 import { PROVIDERS, capabilities, exchange, seal, accessToken, verifyAction, verifyPublicXIdentity } from './providers.mjs';
 import { emailConfigured, normalizeEmail, maskEmail, sendEmailCode, verifyEmailCode } from './email.mjs';
@@ -29,7 +30,7 @@ function originGuard(request,env) {
 }
 function publicCampaign(c,stats,owner=false) {
   const doc={...c.doc,actions:c.doc.actions.map(({answers,...a})=>owner&&answers?{...a,answers}:a)};
-  return {id:c.id,...doc,status:c.status,revision:c.revision,commitment:c.commitment,stats,draw:c.draw?JSON.parse(c.draw):null};
+  return {id:c.id,...doc,...(c.window?{window:c.window}:{}),status:c.status,revision:c.revision,commitment:c.commitment,stats,draw:c.draw?JSON.parse(c.draw):null};
 }
 export class CampaignLedger {
   constructor(ctx,env){this.ctx=ctx;this.env=env;this.store=new CampaignStore(ctx.storage.sql,fn=>ctx.storage.transactionSync(fn));this.lastClean=0;}
@@ -128,12 +129,22 @@ export class CampaignLedger {
       if(!c.draw)fail('NOT_FOUND','No draw has been made.',404);return json(JSON.parse(c.draw));
     }
     const user=await this.session(request);
-    if(actionPath==='me'&&method==='GET')return json({member:s.one('SELECT code,consent_revision,disqualified,reason FROM members WHERE campaign_id=? AND user_id=?',c.id,user),entries:s.all('SELECT id,action_id,period,status,points,evidence,created_at,note FROM entries WHERE campaign_id=? AND user_id=? ORDER BY created_at DESC LIMIT 500',c.id,user),stats:s.stats(c.id,user)});
+    if(actionPath==='me'&&method==='GET')return json({...channels(s,c,user),member:s.one('SELECT code,consent_revision,disqualified,reason FROM members WHERE campaign_id=? AND user_id=?',c.id,user),entries:s.all('SELECT id,action_id,period,status,points,evidence,created_at,note FROM entries WHERE campaign_id=? AND user_id=? ORDER BY created_at DESC LIMIT 500',c.id,user),stats:s.stats(c.id,user)});
     if(actionPath==='join'&&method==='POST'){
       const data=await body(request);canEnter(c,now);
       if(data.accepted!==true||data.revision!==c.revision)fail('RULES_REQUIRED','Read and accept the current campaign rules.',409);
-      const contact=string(data.contact||'',200,'prize contact',false);
-      const member=s.transaction(()=>s.join(c,user,typeof data.ref==='string'?data.ref.slice(0,30):null,now,contact));return json({joined:true,referralCode:member.code});
+      const contact=c.doc.winnerContact?'':string(data.contact||'',200,'prize contact',false);
+      const channel=await verifiedContact(s,this.env,c,user,data.contactChannel);
+      const member=s.transaction(()=>{
+        const fresh=s.requireCampaign(c.id);canEnter(fresh);
+        if(fresh.revision!==c.revision)fail('CAMPAIGN_CHANGED','Refresh the campaign before joining.',409);
+        const prior=s.one('SELECT * FROM members WHERE campaign_id=? AND user_id=?',fresh.id,user);
+        if(prior)return prior;
+        const joined=s.join(fresh,user,typeof data.ref==='string'?data.ref.slice(0,30):null,now,contact);
+        if(channel)keepContact(s,fresh,user,channel);
+        return joined;
+      });
+      return json({joined:true,referralCode:member.code});
     }
     const act=actionPath.match(/^actions\/([a-z0-9_-]+)\/(visit|claim|challenge)$/);
     if(!act||method!=='POST')fail('NOT_FOUND','Not found.',404);
@@ -197,7 +208,7 @@ export class CampaignLedger {
       if(!challenge)fail('CHALLENGE_EXPIRED','Get a fresh Instagram comment code first.',401);
       const d=JSON.parse(challenge.doc);
       if(d.user!==user||d.campaign!==c.id||d.action!==a.id||d.period!==period||d.revision!==c.revision)fail('WRONG_ACCOUNT','This code belongs to another entrant, action or campaign period.',403);
-      const result=await verifyInstagramComment(a,d,c.doc,this.env);
+      const result=await verifyInstagramComment(a,d,verificationTerms(c),this.env);
       if(!result.verified)fail('NOT_VERIFIED','Your matching comment is not visible yet. Add the code as a separate word in a new comment, then check again.',409);
       evidence='';instagram=result.identity;challengeID=challenge.id;proof=result.proof;proofKey=result.key;
     }else if(a.mode==='api'){
@@ -206,7 +217,7 @@ export class CampaignLedger {
       if(!identity || (!identity.tokens && !(provider==='x'&&this.env.CAMPAIGNS_X_BEARER)))fail('CONNECT_ACCOUNT',`Connect your ${provider==='x'?'X':'Discord'} account first.`,401);
       if(a.type==='x_like'&&!identity.tokens)fail('OAUTH_REQUIRED','X likes require a direct OAuth connection. Public account verification cannot read private likes.',409);
       const token=await accessToken(identity,this.env,t=>s.run('UPDATE identities SET tokens=? WHERE provider=? AND subject=?',t,provider,identity.subject));
-      const result=await verifyAction(a,identity,token,evidence,c.doc,now);
+      const result=await verifyAction(a,identity,token,evidence,verificationTerms(c),now);
       if(!result.verified)fail('NOT_VERIFIED','The platform has not confirmed this action. Complete it, then try again.',409);
       proof=result.proof;proofKey=result.key||null;
     }
@@ -230,7 +241,7 @@ export class CampaignLedger {
       const id=duplicate?.id||crypto.randomUUID();
       s.run('INSERT INTO entries(id,campaign_id,user_id,action_id,period,status,points,evidence,proof,proof_key,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(campaign_id,user_id,action_id,period) DO UPDATE SET status=excluded.status,evidence=excluded.evidence,proof=excluded.proof,proof_key=excluded.proof_key,updated_at=excluded.updated_at,note=\'\'',id,c.id,user,a.id,period,status,a.points,evidence,JSON.stringify(proof),proofKey,now,now);
       s.log(user,status==='pending'?'entry.submitted':'entry.verified',id,{campaign:c.id,action:a.id,method:a.mode},now);
-      if(status==='approved')s.referral(fresh,user,now);
+      if(status==='approved'){s.referral(fresh,user,now);s.syncThreshold(fresh);}
       return {id,status,points:status==='approved'?a.points:0};
     });
     return json(result);
@@ -283,6 +294,7 @@ export class CampaignLedger {
         if(!s.one("DELETE FROM challenges WHERE id=? AND kind='email' AND expires_at>? RETURNING id",id,Date.now()))fail('EMAIL_EXPIRED','This code request was already used or expired.',401);
         const user=s.identify('email',identity.subject,identity.label,current);s.log(user,'identity.email-verified',user,{service:'shared-account-auth'},now);return user;
       });
+      await offerEmail(s,this.env,data.prizeCampaign,user,locked.email);
       const response=json({ok:true},200,{'Set-Cookie':await this.login(user)});response.headers.append('Set-Cookie',cookie(EMAIL,'',0));return response;
     }finally{
       const fresh=s.one("SELECT doc FROM challenges WHERE id=? AND kind='email'",id);
@@ -336,7 +348,7 @@ export class CampaignLedger {
     if(part==='launch-post'&&method==='POST'){
       const data=await body(request);
       const guard=current=>{
-        if(!current.commitment||current.snapshot||!['live','paused'].includes(current.status)||Date.parse(current.doc.endsAt)<=Date.now())
+        if(!current.commitment||current.snapshot||!['live','paused'].includes(current.status)||cutoffFor(current)<=Date.now())
           fail('NOT_EDITABLE','Link a launch post only on an open or paused campaign.',409);
         if(data.revision!==current.revision)fail('EDIT_CONFLICT','Reload the updated campaign.',409);
       };
@@ -365,7 +377,7 @@ export class CampaignLedger {
             if(a.launchAt)doc.actions[i].launchAt=a.launchAt;
           }
         }
-        if(fresh.commitment){const mutable=new Set(['title','description','cover']);for(const k of Object.keys(doc))if(!mutable.has(k)&&JSON.stringify(doc[k])!==JSON.stringify(fresh.doc[k]))fail('RULES_LOCKED','Published rules, dates, actions and prizes are locked. Duplicate the campaign to change them.',409);}
+        if(fresh.commitment){const mutable=new Set(['title','description','cover']);for(const k of new Set([...Object.keys(fresh.doc),...Object.keys(doc)]))if(!mutable.has(k)&&JSON.stringify(doc[k])!==JSON.stringify(fresh.doc[k]))fail('RULES_LOCKED','Published rules, dates, actions and prizes are locked. Duplicate the campaign to change them.',409);}
         const clash=s.campaign(doc.slug);if(clash&&clash.id!==c.id)fail('SLUG_TAKEN','That campaign link is already in use.',409);
         s.run('UPDATE campaigns SET slug=?,doc=?,revision=revision+1,updated_at=? WHERE id=?',doc.slug,JSON.stringify(doc),now,c.id);s.log('owner','campaign.edited',c.id,{revision:fresh.revision+1},now);
       });return json(publicCampaign(s.campaign(c.id),s.stats(c.id),true));
@@ -385,6 +397,7 @@ export class CampaignLedger {
       s.transaction(()=>{
         const fresh=s.requireCampaign(c.id);if(data.revision!==fresh.revision)fail('EDIT_CONFLICT','Reload the campaign before changing its status.',409);
         if(fresh.snapshot || fresh.status==='closed')fail('CLOSED','Closed campaigns cannot be reopened. Duplicate it for a new round.',409);
+        if(data.status==='closed'&&fresh.window)fail('WINDOW_ACTIVE','This campaign closes automatically after the deadline and minimum are satisfied.',409);
         if(fresh.status==='draft'&&data.status!=='live')fail('INVALID_STATUS','Publish a draft before pausing or closing it.',409);
         if(data.status==='live'){
           if(data.startNow===true){
@@ -394,11 +407,12 @@ export class CampaignLedger {
             fresh.doc.endsAt=new Date(now+duration).toISOString();
           }
           if(launch)fresh.doc=attachLaunch(fresh.doc,launch);
+          if(fresh.doc.winnerContact&&(!this.env.CAMPAIGNS_TOKEN_KEY||(!emailConfigured(this.env)&&!capabilities(this.env).x.configured)))fail('CONNECTION_REQUIRED','Enable verified email or X contacts before publishing.',409);
           if(fresh.doc.rules.length<40 || fresh.doc.eligibility.length<10 || fresh.doc.privacy.length<30)fail('RULES_REQUIRED','Add campaign rules, eligibility and a privacy notice before publishing.');
           if([fresh.doc.rules,fresh.doc.eligibility,fresh.doc.privacy].some(text=>/^draft\b/i.test(text.trim())))fail('DRAFT_RULES','Replace the draft rules, eligibility and privacy text with final campaign details before publishing.');
           if(fresh.doc.prizes.some(p=>/^(?:choose the prize before launch|prize to be announced|prize pending|tbd|tba|new prize|your next house prize)$/i.test(p.name.trim())))fail('PRIZE_REQUIRED','Replace the placeholder with the prize before publishing.',409);
           if(fresh.doc.actions.some(a=>a.mode==='account')&&!emailConfigured(this.env))fail('CONNECTION_REQUIRED','Connect on display. account verification before publishing.',409);
-          if(Date.parse(fresh.doc.endsAt)<=now)fail('PAST_END','The end date is already in the past.');
+          if((fresh.status==='draft'?Date.parse(fresh.doc.endsAt):cutoffFor(fresh))<=now)fail('PAST_END','The end date is already in the past.');
           for(const a of fresh.doc.actions)if(a.mode==='api'&&!capabilities(this.env)[ACTIONS[a.type].provider]?.configured)fail('CONNECTION_REQUIRED',`Configure ${ACTIONS[a.type].provider} or change its action to organizer review before publishing.`,409);
           if(fresh.doc.actions.some(a=>a.type==='x_like'&&a.mode==='api')&&!capabilities(this.env).x.oauth)fail('CONNECTION_REQUIRED','Automatic X likes require OAuth user access. Use organizer review until that connection is configured.',409);
           if(fresh.doc.actions.some(a=>a.mode==='confirmation')&&(!emailConfigured(this.env)||!this.env.CAMPAIGNS_TOKEN_KEY))fail('CONNECTION_REQUIRED','Configure email verification and encrypted storage before using confirmed newsletter entries.',409);
@@ -408,12 +422,13 @@ export class CampaignLedger {
         s.log('owner','campaign.'+data.status,c.id,{commitment},now);
       });return json(publicCampaign(s.campaign(c.id),s.stats(c.id),true));
     }
+    if(part==='winner-contacts'&&method==='GET')return json({contacts:await winnerContacts(s,this.env,c)});
     if(part==='entries'&&method==='GET'){
       const offset=Math.max(0,Math.min(1000000,parseInt(url.searchParams.get('offset'))||0)),filter=url.searchParams.get('status');
       const clauses=['e.campaign_id=?'],args=[c.id];if(['pending','approved','rejected','revoked'].includes(filter)){clauses.push('e.status=?');args.push(filter);}
       const entries=s.all(`SELECT e.id,e.user_id,e.action_id,e.period,e.status,e.points,e.evidence,e.created_at,e.updated_at,e.note,u.name,m.disqualified,m.contact FROM entries e JOIN users u ON u.id=e.user_id JOIN members m ON m.campaign_id=e.campaign_id AND m.user_id=e.user_id WHERE ${clauses.join(' AND ')} ORDER BY e.created_at,e.id LIMIT 501 OFFSET ?`,...args,offset);
       for(const entry of entries)entry.accounts=s.all('SELECT provider,subject,label FROM identities WHERE user_id=?',entry.user_id);
-      const more=entries.length>500;return json({entries:entries.slice(0,500),nextOffset:more?offset+500:null,stats:s.stats(c.id)});
+      const more=entries.length>500;return json({entries:entries.slice(0,500),nextOffset:more?offset+500:null,stats:s.stats(c.id),window:c.window});
     }
     if(part==='audit'&&method==='GET')return json({events:s.all("SELECT * FROM audit WHERE subject=? OR json_extract(detail,'$.campaign')=? ORDER BY id DESC LIMIT 200",c.id,c.id)});
     if(part==='review'&&method==='POST'){
@@ -428,12 +443,12 @@ export class CampaignLedger {
         if(data.status==='approved' && (action.mode!=='review' || !['pending','rejected'].includes(entry.status)))fail('INVALID_REVIEW','Only submitted manual evidence can be approved by review.',409);
         if(data.status==='rejected' && entry.status!=='pending')fail('INVALID_REVIEW','Only pending evidence can be rejected; revoke awarded entries instead.',409);
         if(data.status==='revoked' && entry.status!=='approved')fail('INVALID_REVIEW','Only awarded entries can be revoked.',409);
-        s.run('UPDATE entries SET status=?,note=?,updated_at=? WHERE id=?',data.status,note,now,entry.id);s.reconcileReferral(fresh,entry.user_id,now);s.log('owner','entry.'+data.status,entry.id,{campaign:c.id,note},now);
+        s.run('UPDATE entries SET status=?,note=?,updated_at=? WHERE id=?',data.status,note,now,entry.id);s.reconcileReferral(fresh,entry.user_id,now);s.syncThreshold(fresh);s.log('owner','entry.'+data.status,entry.id,{campaign:c.id,note},now);
       });return json({ok:true,stats:s.stats(c.id)});
     }
     if(part==='disqualify'&&method==='POST'){
       const data=await body(request),reason=string(data.reason,500,'reason');
-      s.transaction(()=>{const fresh=s.requireCampaign(c.id);if(fresh.snapshot)fail('FROZEN','The draw snapshot is frozen.',409);if(!s.one('SELECT user_id FROM members WHERE campaign_id=? AND user_id=?',c.id,String(data.userId)))fail('NOT_FOUND','Entrant not found.',404);s.run('UPDATE members SET disqualified=1,reason=? WHERE campaign_id=? AND user_id=?',reason,c.id,data.userId);s.reconcileReferral(fresh,data.userId,now);s.log('owner','entrant.disqualified',c.id,{participant:data.userId,reason},now);});return json({ok:true});
+      s.transaction(()=>{const fresh=s.requireCampaign(c.id);if(fresh.snapshot)fail('FROZEN','The draw snapshot is frozen.',409);if(!s.one('SELECT user_id FROM members WHERE campaign_id=? AND user_id=?',c.id,String(data.userId)))fail('NOT_FOUND','Entrant not found.',404);s.run('UPDATE members SET disqualified=1,reason=? WHERE campaign_id=? AND user_id=?',reason,c.id,data.userId);s.reconcileReferral(fresh,data.userId,now);s.syncThreshold(fresh);s.log('owner','entrant.disqualified',c.id,{participant:data.userId,reason},now);});return json({ok:true});
     }
     if(part==='draw'&&method==='POST')return this.draw(c,await body(request),now);
     fail('NOT_FOUND','Not found.',404);
@@ -443,14 +458,17 @@ export class CampaignLedger {
     if(c.draw)return json(JSON.parse(c.draw));
     let snapshot;
     s.transaction(()=>{
-      const fresh=s.requireCampaign(c.id);if(fresh.status!=='closed')fail('CLOSE_FIRST','Close the campaign before drawing.',409);
+      const fresh=s.requireCampaign(c.id);
+      if(fresh.window&&(fresh.window.qualified<fresh.window.minimum||fresh.window.phase!=='closed'))fail('WINDOW_ACTIVE','Wait for the minimum and the full entry window before drawing.',409);
+      if(fresh.status!=='closed')fail('CLOSE_FIRST','Close the campaign before drawing.',409);
       if(fresh.snapshot){snapshot=JSON.parse(fresh.snapshot);return;}
       if(s.one("SELECT count(*) AS n FROM entries WHERE campaign_id=? AND status='pending'",c.id).n)fail('PENDING_REVIEWS','Resolve pending entries before freezing the draw.',409);
       const rows=s.all("SELECT e.user_id, sum(e.points) AS points FROM entries e JOIN members m ON m.campaign_id=e.campaign_id AND m.user_id=e.user_id WHERE e.campaign_id=? AND e.status='approved' AND m.disqualified=0 GROUP BY e.user_id ORDER BY e.user_id",c.id);
+      if(fresh.doc.minimumEntrants && rows.length<fresh.doc.minimumEntrants)fail('MINIMUM_NOT_MET','Too few qualified entrants to draw.',409);
       if(!rows.length)fail('NO_ENTRIES','No eligible entries are available.',409);
       // Random internal entrant IDs are the public pseudonyms; no wallets,
       // usernames, evidence or access tokens enter the published proof.
-      snapshot={version:1,campaign:c.id,frozenAt:new Date(now).toISOString(),rows:rows.map(r=>({participant:r.user_id,points:r.points}))};
+      snapshot={version:1,campaign:c.id,...(fresh.window?{minimum:fresh.window.minimum,scheduledEnd:fresh.doc.endsAt,reachedAt:fresh.window.reachedAt,closedAt:fresh.window.closesAt}:{}),frozenAt:new Date(now).toISOString(),rows:rows.map(r=>({participant:r.user_id,points:r.points}))};
       s.run('UPDATE campaigns SET snapshot=? WHERE id=?',JSON.stringify(snapshot),c.id);s.log('owner','draw.frozen',c.id,{participants:rows.length},now);
     });
     const hash=await sha(JSON.stringify(snapshot));const seed=s.requireCampaign(c.id).seed;
