@@ -53,5 +53,18 @@ try{
   await page.getByText('You’re in. Choose your actions below.',{exact:false}).waitFor();
   await checkHerdIntents(page,snap);
   await checkHerdSignIn(page,snap);
+  await page.goto(base+'/campaigns/admin');await page.locator('#unlock input').fill(ownerKey);await page.locator('#unlock button').click();
+  await page.locator('.side-campaign').filter({hasText:data.title}).click();
+  await page.locator('[data-tab=qualified]').click();
+  await page.locator('.qualified-list tbody tr').first().waitFor();
+  assert.equal(await page.locator('.qualified-list tbody tr').count(),1);
+  assert.equal(await page.locator('.qualified-list td').last().innerText(),'6');
+  assert.match(await page.locator('.qualified-list').innerText(),/@test/);
+  await snap('qualified-phone');
+  const file=page.waitForEvent('download');await page.locator('#qualified-csv').click();
+  const csv=await fs.readFile(await (await file).path(),'utf8');
+  assert.match(csv,/test,6/);assert.doesNotMatch(csv,/cookie|evidence|@example|secret/i);
+  await page.setViewportSize({width:1440,height:940});
+  await snap('qualified-desktop');
   assert.deepEqual(errors,[]);console.log('Social flows passed, including HERD intents, X return, search and proof fallback · admin readiness, adding a post, locked claims, private Telegram handoff, reload and verified credit');
 }finally{await browser.close();}

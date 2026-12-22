@@ -1,4 +1,4 @@
-import { fail, randomToken, campaignWindow } from './model.mjs';
+import { HOUSE_X, fail, randomToken, campaignWindow } from './model.mjs';
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS campaigns(id TEXT PRIMARY KEY,slug TEXT NOT NULL UNIQUE,doc TEXT NOT NULL,status TEXT NOT NULL,revision INTEGER NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,seed TEXT,commitment TEXT,snapshot TEXT,draw TEXT);
@@ -19,8 +19,25 @@ CREATE TABLE IF NOT EXISTS rate_limits(key TEXT PRIMARY KEY,count INTEGER NOT NU
 CREATE TABLE IF NOT EXISTS newsletter_subscribers(user_id TEXT PRIMARY KEY,email_hash TEXT NOT NULL UNIQUE,email_cipher TEXT NOT NULL,label TEXT NOT NULL,confirmed_at INTEGER NOT NULL,unsubscribed_at INTEGER,unsubscribe_hash TEXT NOT NULL UNIQUE);
 CREATE TABLE IF NOT EXISTS newsletter_consents(campaign_id TEXT NOT NULL,user_id TEXT NOT NULL,action_id TEXT NOT NULL,confirmed_at INTEGER NOT NULL,consent_text TEXT NOT NULL,PRIMARY KEY(campaign_id,user_id,action_id));
 `;
+const QUALIFIED="e.status='approved' AND e.points>0 AND m.disqualified=0";
 export class CampaignStore {
-  constructor(sql, transaction) { this.sql=sql;this.transaction=transaction;sql.exec(SCHEMA); }
+  constructor(sql, transaction) { this.sql=sql;this.transaction=transaction;sql.exec(SCHEMA);
+    // Record the cutover once on upgrade for a running giveaway. A fresh
+    // campaign created under this release has no legacy verification window.
+    const live=this.one("SELECT id,snapshot,status FROM campaigns WHERE slug='herd' AND commitment IS NOT NULL");
+    if(live){
+      this.transaction(()=>{
+        let event=this.one("SELECT at,detail FROM audit WHERE subject=? AND operation='herd.post-policy' ORDER BY id LIMIT 1",live.id);
+        if(!event){
+          if(live.snapshot||!['live','paused'].includes(live.status))return;
+          event={at:Math.floor(Date.now()/1000)*1000};
+          this.log('system','herd.post-policy',live.id,{tag:'#bullenciaga',previous:'#giveaway'},event.at);
+          this.syncThreshold(this.requireCampaign(live.id),event.at);
+        }
+        if(!event.detail||JSON.parse(event.detail).previous)this.switchAt={campaign:live.id,at:event.at};
+      });
+    }
+  }
   all(q,...args){return this.sql.exec(q,...args).toArray();}
   one(q,...args){return this.all(q,...args)[0] || null;}
   run(q,...args){return this.sql.exec(q,...args);}
@@ -28,6 +45,7 @@ export class CampaignStore {
     const c=this.one('SELECT * FROM campaigns WHERE id=? OR slug=?',id,id);
     if(!c)return null;
     c.doc=JSON.parse(c.doc);
+    if(c.doc.slug==='herd')c.tagChangedAt=this.switchAt?.campaign===c.id?this.switchAt.at:0;
     if(c.doc.minimumEntrants){
       const stamp=this.one('SELECT reached_at FROM campaign_thresholds WHERE campaign_id=?',c.id);
       c.window=campaignWindow(c,this.qualifiedCount(c.id),stamp?.reached_at);
@@ -36,8 +54,36 @@ export class CampaignStore {
     }
     return c;
   }
+  // Only the verified, immutable House X identity is a tester, and only on HERD.
+  // Never use a display name or a browser-supplied flag to decide eligibility.
+  tester(id){
+    return this.one("SELECT i.user_id FROM campaigns c JOIN identities i ON i.provider='x' AND i.subject=? WHERE c.id=? AND c.slug='herd'",HOUSE_X,id)?.user_id||'';
+  }
+  pool(id){
+    const test=this.tester(id);
+    return {
+      from:`FROM entries e JOIN members m ON m.campaign_id=e.campaign_id AND m.user_id=e.user_id
+        WHERE e.campaign_id=? AND e.user_id<>? AND NOT (e.action_id='referral' AND e.period=?)`,
+      args:[id,test,test]
+    };
+  }
   qualifiedCount(id){
-    return this.one("SELECT count(DISTINCT e.user_id) AS n FROM entries e JOIN members m ON m.campaign_id=e.campaign_id AND m.user_id=e.user_id WHERE e.campaign_id=? AND e.status='approved' AND e.points>0 AND m.disqualified=0",id).n;
+    const {from,args}=this.pool(id);
+    return this.one(`SELECT count(DISTINCT e.user_id) AS n ${from} AND ${QUALIFIED}`,...args).n;
+  }
+  pendingCount(id){
+    const {from,args}=this.pool(id);
+    return this.one(`SELECT count(*) AS n ${from} AND e.status='pending'`,...args).n;
+  }
+  qualifiedRows(id,offset=null){
+    const {from,args}=this.pool(id);
+    const totals=`SELECT e.user_id,sum(e.points) AS points ${from} AND ${QUALIFIED} GROUP BY e.user_id`;
+    // The draw always uses the same canonical order. Only the authenticated
+    // studio reads display names, and never puts them in the frozen proof.
+    if(offset===null)return this.all(totals+' ORDER BY e.user_id',...args);
+    return this.all(`SELECT t.user_id,t.points,x.label AS handle FROM (${totals}) t
+      LEFT JOIN identities x ON x.user_id=t.user_id AND x.provider='x'
+      ORDER BY t.points DESC,t.user_id LIMIT 101 OFFSET ?`,...args,offset);
   }
   // Call only in the same SQLite transaction as the eligibility change.
   syncThreshold(c,now=Date.now()){
@@ -78,9 +124,10 @@ export class CampaignStore {
   }
   referral(c,user,now){
     if(!c.doc.referral.enabled)return;
-    const member=this.one('SELECT * FROM members WHERE campaign_id=? AND user_id=?',c.id,user);if(!member?.referrer || member.disqualified)return;
+    const test=this.tester(c.id);
+    const member=this.one('SELECT * FROM members WHERE campaign_id=? AND user_id=?',c.id,user);if(!member?.referrer||member.disqualified||user===test||member.referrer===test)return;
     const referrer=this.one('SELECT * FROM members WHERE campaign_id=? AND user_id=? AND disqualified=0',c.id,member.referrer);if(!referrer)return;
-    const count=this.one("SELECT count(*) AS n FROM entries WHERE campaign_id=? AND user_id=? AND action_id='referral' AND status='approved'",c.id,member.referrer).n;
+    const count=this.one("SELECT count(*) AS n FROM entries WHERE campaign_id=? AND user_id=? AND action_id='referral' AND period<>? AND status='approved'",c.id,member.referrer,test).n;
     if(count>=c.doc.referral.cap)return;
     const qualifyingIds=c.doc.actions.filter(a=>['api','review','confirmation','bot'].includes(a.mode)).map(a=>a.id);
     const qualified=this.all("SELECT action_id FROM entries WHERE campaign_id=? AND user_id=? AND status='approved'",c.id,user).some(e=>qualifyingIds.includes(e.action_id));
@@ -95,7 +142,17 @@ export class CampaignStore {
     else this.referral(c,user,now);
   }
   stats(campaign,user=null){
-    const totals=this.one("SELECT count(*) AS actions,coalesce(sum(CASE WHEN e.status='approved' AND m.disqualified=0 THEN e.points ELSE 0 END),0) AS points,sum(CASE WHEN e.status='pending' THEN 1 ELSE 0 END) AS pending FROM entries e JOIN members m ON m.campaign_id=e.campaign_id AND m.user_id=e.user_id WHERE e.campaign_id=?"+(user?' AND e.user_id=?':''),...[campaign,...(user?[user]:[])]);
-    return {...totals,pending:totals.pending||0,entrants:this.one('SELECT count(*) AS n FROM members WHERE campaign_id=? AND disqualified=0',campaign).n};
+    const {from,args}=this.pool(campaign);
+    const test=args[1];
+    // The tester keeps private feedback. Their entries and referrals are
+    // outside all public totals, the minimum clock and the actual draw.
+    const query=user===test?`FROM entries e JOIN members m ON m.campaign_id=e.campaign_id AND m.user_id=e.user_id
+      WHERE e.campaign_id=? AND e.user_id=?`:from+(user?' AND e.user_id=?':'');
+    const params=user===test?[campaign,user]:user?[...args,user]:args;
+    const totals=this.one(`SELECT count(*) AS actions,
+      coalesce(sum(CASE WHEN ${QUALIFIED} THEN e.points ELSE 0 END),0) AS points,
+      sum(CASE WHEN e.status='pending' THEN 1 ELSE 0 END) AS pending ${query}`,...params);
+    const entrants=this.one('SELECT count(*) AS n FROM members WHERE campaign_id=? AND disqualified=0 AND user_id<>?',campaign,test).n;
+    return {...totals,pending:totals.pending||0,entrants};
   }
 }

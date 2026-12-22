@@ -68,7 +68,7 @@ const passActions=[
   ['x_like','Like the giveaway post',2,'api','Like the original post on X, then connect X to check your like. Likes are private and need the account that liked the post.'],
   ['x_repost','Repost the giveaway',3,'api','Repost the original on X. Return here to check it once.'],
   ['x_quote','Quote it with your pick',5,'api','Pick a bull and edit the suggested line. Quote the original on X, then return to verify.'],
-  ['x_reply','Leave a reply on X',1,'api','What would you name your bull? Reply directly to the launch post in your own words and include #giveaway.'],
+  ['x_reply','Leave a reply on X',1,'api','What would you name your bull? Reply directly to the launch post in your own words and include #bullenciaga.'],
   ['x_follow','Follow @bullenciagahq',5,'api','Already following? Connect X and check your existing follow.'],
   ['ondisplay','Create an on display. account',5,'account','Confirm your email with a one-time code. Existing on display. accounts count too.'],
   ['telegram','Join Telegram',3,'bot','Already in the group? Get your private campaign code from BULLENBOT. New members can join first.'],
@@ -144,18 +144,22 @@ function quotePicker(id,original){
     <div>${picks.map(({number})=>`<label><input type="radio" name="bull-${esc(id)}" value="${number}"><img width="112" height="112" alt="" src="/assets/giveaways/guest-pass/herd-${number}.webp"><span>#${number}</span></label>`).join('')}</div>
     <div data-quote-edit hidden>
       <label>Your quote <textarea data-caption rows="3" maxlength="225" placeholder="Why this bull?"></textarea></label>
-      <small data-quote-hint>We include #giveaway. Your pick doesn’t change the draw.</small>
+      <small data-quote-hint>Keep #bullenciaga and your own words. Your pick doesn’t change the draw.</small>
       ${original?`<div class="compose-controls">${intentLink(intent('tweet',{url:original}),'Quote on X','x_quote','button')}<button type="button" data-copy-quote class="text-link">Copy text</button></div><small>Plain link in X? Copy your text, open the original and choose Repost → Quote.</small>`:'<small>Preview only. You’ll be able to quote the launch post when it’s linked.</small>'}
     </div>
   </fieldset>`;
 }
-const giveawayTag=/(?:^|[^\p{L}\p{N}_])#giveaway(?![\p{L}\p{N}_])/iu;
+const giveawayTag=/(?:^|[^\p{L}\p{N}\p{M}_#@])#bullenciaga(?![\p{L}\p{N}\p{M}_])/iu;
 function postText(value){
   const text=value.trim();
-  return giveawayTag.test(text)?text:text+'\n\n#giveaway';
+  return giveawayTag.test(text.replace(/(?:https?:\/\/|www\.)\S+/giu,' '))?text:text+'\n\n#bullenciaga';
 }
 function hasWords(value){
-  return /[\p{L}\p{N}]/u.test(value.replace(/#giveaway\b/gi,''));
+  const words=value.normalize('NFKC').replace(/\p{Cf}/gu,'')
+    .replace(/(?:https?:\/\/|www\.)[^\s]+/giu,' ')
+    .replace(/(?:^|\s)[\p{L}\d-]+(?:\.[\p{L}\d-]+)*\.[a-z]{2,}(?:\/\S*)?(?=\s|$)/giu,' ')
+    .replace(/[#@$][\p{L}\p{M}\p{N}_]+/gu,' ');
+  return /\p{L}/u.test(words);
 }
 function updateReply(input){
   const box=input.closest('.x-task'),link=$('[data-intent=x_reply]',box);
@@ -174,7 +178,7 @@ function updatePick(box,chosen){
   const pick=picks.find(x=>x.number===Number(radio.value));
   const field=$('[data-caption]',box);
   const captions=quoteDrafts.get(box)||new Map();
-  if(chosen)field.value=captions.get(pick.number)??`#${pick.number}. ${pick.text}\n\n#giveaway`;
+  if(chosen)field.value=captions.get(pick.number)??`#${pick.number}. ${pick.text}\n\n#bullenciaga`;
   if(field.clientWidth){
     field.style.height='auto';
     field.style.height=Math.min(245,field.scrollHeight+2)+'px';
@@ -187,7 +191,7 @@ function updatePick(box,chosen){
     a.hidden=!valid;
     a.href=intent('tweet',{text:valid?postText(field.value):'',url:box.dataset.original});
     $('[data-copy-quote]',box).disabled=!valid;
-    $('[data-quote-hint]',box).textContent=valid?'We include #giveaway. Your pick doesn’t change the draw.':'Add your own words to quote this post.';
+    $('[data-quote-hint]',box).textContent=valid?'Keep #bullenciaga and your own words. Your pick doesn’t change the draw.':'Add your own words to quote this post.';
   }
 }
 app.addEventListener('input',e=>{
@@ -216,11 +220,11 @@ function xActivity(a,linked,e){
     a.type==='x_repost'?intent('retweet',{tweet_id:a.targetId}):
     reply?intent('tweet',{in_reply_to:a.targetId}):intent('tweet',{url:original});
   const kind=quote?'quote':'reply';
-  const verify=({x_quote:'Verify quote',x_reply:'Verify reply',x_like:'Verify like',x_repost:'Verify repost',x_follow:'Verify follow'})[a.type];
+  const verify=progress?.testMode?'Test verification':({x_quote:'Verify quote',x_reply:'Verify reply',x_like:'Verify like',x_repost:'Verify repost',x_follow:'Verify follow'})[a.type];
   return `<div class="x-task">
     ${picker?quotePicker(a.id,original):''}
     ${replyName?`<label class="reply-name">Your bull’s name<input type="text" data-reply="${esc(a.targetId)}" maxlength="96" autocomplete="off"></label>
-      <small>We’ll include #giveaway. You can edit your reply on X.</small>`:''}
+      <small>We’ll add #bullenciaga. Keep the tag and your own words when posting.</small>`:''}
     <div class="compose-controls">
       ${replyName?`<button type="button" class="button" disabled data-empty-reply>Reply on X ↗</button><a class="button" data-intent="x_reply" hidden target="_blank" rel="noopener noreferrer" href="${esc(target)}">Reply on X ↗</a>`:picker?'':intentLink(target,xLabels[a.type],a.type,'button')}
       <a class="text-link" href="${esc(a.target)}" target="_blank" rel="noopener noreferrer">${a.type==='x_follow'?'View profile':'Original post'} ↗</a>
@@ -232,12 +236,12 @@ function xActivity(a,linked,e){
       <small>Use Share → Copy link on your own ${kind}. Leave this empty to search X.</small></details>`:''}
     <div class="action-controls">
       <button class="button ${linked?'light':''}" data-connect="x">${linked?'Reconnect X':me.authenticated?'Connect X':'Continue with X'}</button>
-      <button class="button ${linked?'':'light'}" data-claim="${esc(a.id)}" ${linked?'':'hidden'}>${verify}</button>
+      <button class="button ${linked?'':'light'}" data-claim="${esc(a.id)}" ${linked?'':'hidden'} ${progress?.testMode?'data-test-check':''}>${verify}</button>
     </div></div>`;
 }
 
 function explainDemo(){
-  $('#rules-content').innerHTML='<h2>How entries work</h2><p>When a giveaway opens, sign in and accept its rules. Each approved point adds one entry to the draw. You can choose which activities to complete.</p><h3>On X</h3><p>Like the original for 2 points, repost for 3, quote for 5 or reply directly for 1. Each counts once. Choose a bull for your quote, add your own words and include #giveaway in your quote or reply. Your pick doesn’t change the draw. A link by itself isn’t a quote.</p><p>After posting, come back to verify. If your quote or reply hasn’t appeared yet, paste the link to your own post. Opening X never earns points.</p><h3>Claims and reviews</h3><p>Some activities are checked automatically. If a team member has to check your claim, it stays pending until approved.</p><h3>Preview mode</h3><p>Try any activity without making a real submission. No points are saved. Share on X opens an optional draft that you control. Sharing the page earns no entries.</p>';
+  $('#rules-content').innerHTML='<h2>How entries work</h2><p>When a giveaway opens, sign in and accept its rules. Each approved point adds one entry to the draw. You can choose which activities to complete.</p><h3>On X</h3><p>Like the original for 2 points, repost for 3, quote for 5 or reply directly for 1. Each counts once. Choose a bull for your quote, add your own words and include #bullenciaga in your quote or reply. Your pick doesn’t change the draw. A link by itself isn’t a quote.</p><p>After posting, come back to verify. If your quote or reply hasn’t appeared yet, paste the link to your own post. Opening X never earns points.</p><h3>Claims and reviews</h3><p>Some activities are checked automatically. If a team member has to check your claim, it stays pending until approved.</p><h3>Preview mode</h3><p>Try any activity without making a real submission. No points are saved. Share on X opens an optional draft that you control. Sharing the page earns no entries.</p>';
   $('#rules-dialog').showModal();
 }
 function renderDemo(){
@@ -294,7 +298,7 @@ function renderAction(a){
   const linked=me.accounts?.some(x=>x.provider===provider);
   const bot=a.mode==='bot'&&!done&&!pending;
   const account=a.mode==='account', verify=account&&!linked&&!done;
-  const useX=a.mode==='api'&&Object.hasOwn(xLabels,a.type)&&!done&&!pending;
+  const useX=a.mode==='api'&&Object.hasOwn(xLabels,a.type)&&(!done||progress?.testMode)&&!pending;
   const previous={discord_join:'Existing members qualify. No need to rejoin.',telegram:a.mode==='bot'?'Already a member? Get a campaign code below.':'Existing members qualify.'};
   const known=previous[a.type]&&['api','bot'].includes(a.mode)&&!done&&!pending;
   const label=account?'on display.':a.type==='youtube'?'YouTube':a.type.startsWith('x_')?'X':a.type.startsWith('instagram')?'Instagram':a.type==='telegram'?'Telegram':a.type==='discord_join'?'Discord':'page';
@@ -408,9 +412,9 @@ function entryHeading(c,joined,open){
   const done=c.actions.filter(a=>currentEntry(a)?.status==='approved').length;
   const referrals=progress?.entries.filter(e=>e.action_id==='referral'&&e.status==='approved').length||0;
   const count=fmt(c.actions.length);
-  const title=joined?'Your progress':'Ways to enter';
+  const title=progress?.testMode?'Test mode':joined?'Your progress':'Ways to enter';
   const stats=joined&&!joined.disqualified?`<div class="stat-grid">
-    <div><strong>${fmt(progress.stats.points)}</strong><small>Your entries</small></div>
+    <div><strong>${fmt(progress.stats.points)}</strong><small>${progress.testMode?'Test points':'Your entries'}</small></div>
     <div><strong>${fmt(done)}<span> / ${count}</span></strong><small>Actions done</small></div>
     ${c.referral.enabled?`<div><strong>${fmt(referrals)}</strong><small>Referrals</small></div>`:''}
     ${progress.stats.pending?`<div><strong>${fmt(progress.stats.pending)}</strong><small>In review</small></div>`:''}
@@ -424,11 +428,12 @@ function joinPanel(c,joined,open,status){
   if(!joined)return `${contactPicker(c)}
     <div class="check-label"><input type="checkbox" id="consent"><span><label for="consent">I meet the eligibility requirements and agree to the</label> <button type="button" class="text-link" id="consent-rules">rules and privacy notice</button>.</span></div>
     <button class="button" id="join-campaign">Join the campaign ↗</button>`;
+  if(progress?.testMode)return '<p class="test-notice">You can repeat X checks without saving a claim. This account is excluded from public totals, referrals and the draw.</p>';
   if(joined.disqualified)return '<p>This entrant has been excluded. Contact the organizer if you believe this is a mistake.</p>';
   return '<p>You’re in. Choose your actions below. Each approved point is one entry in the draw.</p>';
 }
 function invitePanel(c,joined){
-  if(!c.referral.enabled)return '';
+  if(!c.referral.enabled||progress?.testMode)return '';
   const {points,cap}=c.referral;
   const link=location.origin+'/campaigns/'+c.slug+'?ref='+encodeURIComponent(joined?.code||'');
   const checks=c.slug==='herd'
@@ -533,7 +538,7 @@ function renderDetail(){
   $('#contact-email')?.addEventListener('click',()=>{showAccount();$('#email-signin')?.click();});
   $('#contact-x')?.addEventListener('click',e=>connect('x',e.currentTarget));
   if(joined&&!joined.disqualified&&progress?.contactChannel&&open){
-    $('.join-box').insertAdjacentHTML('beforeend',`<div class="member-links"><small>Prize contact · ${progress.contactChannel==='x'?'X':'Email'}</small>${c.referral.enabled?'<a class="text-link" href="#invite-friend">Invite friends ↓</a>':''}</div>`);
+    $('.join-box').insertAdjacentHTML('beforeend',`<div class="member-links"><small>Prize contact · ${progress.contactChannel==='x'?'X':'Email'}</small>${c.referral.enabled&&!progress?.testMode?'<a class="text-link" href="#invite-friend">Invite friends ↓</a>':''}</div>`);
   }
   if(c.draw&&me.authenticated){
     const mine=c.draw.winners.find(w=>w.participant===me.user.id);
@@ -607,12 +612,18 @@ function renderDetail(){
     if(errorBox)errorBox.hidden=true;
     const evidence=proofInput(block);
     const id=b.dataset.claim,answer=document.querySelector(`[data-answer="${id}"]`)?.value||'',challenge=$('[data-tgchat="'+id+'"]')?.dataset.ticket||commentChallenges.get(id)||'',code=$('[data-tgcode="'+id+'"]')?.value.trim()||'';
-    let result;try{result=await api(`/campaigns/${c.slug}/actions/${id}/claim`,{method:'POST',data:{evidence,answer,challenge,code}});}catch(error){if(error.code==='CONNECT_ACCOUNT'||error.code==='RECONNECT'||error.code==='OAUTH_REQUIRED'){
+    let result;try{result=await api(`/campaigns/${c.slug}/actions/${id}/claim`,{method:'POST',data:{evidence,answer,challenge,code,...(b.hasAttribute('data-test-check')?{testOnly:true}:{})}});}catch(error){if(error.code==='CONNECT_ACCOUNT'||error.code==='RECONNECT'||error.code==='OAUTH_REQUIRED'){
       const connectButton=b.closest('.action-body')?.querySelector('[data-connect]');connectButton?.focus();
       throw new Error(error.code==='CONNECT_ACCOUNT'?'Connect the account you used, then verify the activity.':'Reconnect your account, then check again.');
     }
     const fallback=$('.proof-link',block);
     if(fallback&&errorBox){
+      if(error.code==='POST_TEXT_REQUIRED'){
+        errorBox.textContent=error.message;
+        errorBox.hidden=false;
+        errorBox.scrollIntoView({block:'nearest'});
+        return;
+      }
       fallback.open=true;
       errorBox.textContent=error.code==='NOT_VERIFIED'?'That post does not match your linked account, the original post or the entry window.':error.message;
       errorBox.hidden=false;
@@ -620,8 +631,9 @@ function renderDetail(){
       return;
     }
     if(error.code==='CONFIRM_NEWSLETTER'){showNewsletter(c.actions.find(a=>a.id===id));return;}throw error;}
+    if(result.testOnly){toast('Verification passed. No entry was added.');return;}
     try{sessionStorage.removeItem('campaign-tg:'+c.id+':'+id);}catch{}
-    await loadDetail();toast(result.status==='pending'?'Evidence received. Your points will count once reviewed.':'Entries saved.');
+    await loadDetail();toast(progress?.testMode?'Test action saved.':result.status==='pending'?'Evidence received. Your points will count once reviewed.':'Entries saved.');
   }));
   $('#copy-referral')?.addEventListener('click',e=>busy(e.currentTarget,async()=>{
     const field=$('.referral-link input');

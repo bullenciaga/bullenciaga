@@ -1,5 +1,6 @@
 // Campaign rules and draw math are shared by the service and executable tests.
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
+export const HOUSE_X = '2118971614633037824';
 export const ACTIONS = {
   ondisplay: { label: 'Verify an on display. account', provider: 'email', modes: ['account'] },
   free: { label: 'Free entry', provider: null, modes: ['automatic'] },
@@ -81,8 +82,8 @@ export function validateCampaign(input) {
     let targetId = string(a.targetId || '', 100, 'platform target ID', false);
     if(a.mode==='bot')targetId='';
     if(a.type==='x_follow'&&a.mode==='api'&&/^https:\/\/(www\.)?(x|twitter)\.com\/bullenciagahq\/?(?:[?#].*)?$/i.test(target)){
-      if(targetId&&targetId!=='2118971614633037824')fail('INVALID_TARGET','Check the numeric ID for @bullenciagahq.');
-      targetId='2118971614633037824';
+      if(targetId&&targetId!==HOUSE_X)fail('INVALID_TARGET','Check the numeric ID for @bullenciagahq.');
+      targetId=HOUSE_X;
     }
     if(['x_repost','x_quote','x_reply'].includes(a.type)){
       const post=new URL(target).pathname.match(/\/status\/(\d{1,25})(?:\/|$)/)?.[1];
@@ -139,7 +140,7 @@ export function cutoffFor(c){
   return c.window.closesAt===null?Infinity:Date.parse(c.window.closesAt);
 }
 export function verificationTerms(c){
-  return c.window?{...c.doc,endsAt:c.window.closesAt}:c.doc;
+  return {...c.doc,endsAt:c.window?c.window.closesAt:c.doc.endsAt,tagChangedAt:c.tagChangedAt};
 }
 export function canEnter(c, now = Date.now()) {
   if (c.status !== 'live') fail('CAMPAIGN_NOT_OPEN', c.status === 'paused' ? 'This campaign is paused.' : 'This campaign is not accepting entries.', 409);

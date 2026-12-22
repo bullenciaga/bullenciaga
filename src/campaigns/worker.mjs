@@ -30,6 +30,17 @@ function originGuard(request,env) {
 }
 function publicCampaign(c,stats,owner=false) {
   const doc={...c.doc,actions:c.doc.actions.map(({answers,...a})=>owner&&answers?{...a,answers}:a)};
+  // Keep the published document and accepted revisions intact. Display the
+  // new verification instruction and retain the prior post cutoff explicitly.
+  if(c.doc.slug==='herd'&&c.commitment){
+    doc.postPolicy={tag:'#bullenciaga',changedAt:c.tagChangedAt||0};
+    if(!owner){
+      const update=text=>text.replace(/#giveaway\b/gi,'#bullenciaga');
+      doc.actions=doc.actions.map(a=>['x_reply','x_quote'].includes(a.type)?{...a,instructions:update(a.instructions)}:a);
+      const old=c.tagChangedAt?' Posts made before '+new Date(c.tagChangedAt).toISOString().slice(0,19).replace('T',' ')+' UTC may also use #giveaway.':'';
+      doc.rules=update(doc.rules)+'\n\nX verification update\nNew replies and quotes must contain #bullenciaga and your own words. A hashtag, mention or link alone does not count.'+old+' Previously approved entries keep their points.';
+    }
+  }
   return {id:c.id,...doc,...(c.window?{window:c.window}:{}),status:c.status,revision:c.revision,commitment:c.commitment,stats,draw:c.draw?JSON.parse(c.draw):null};
 }
 export class CampaignLedger {
@@ -129,7 +140,7 @@ export class CampaignLedger {
       if(!c.draw)fail('NOT_FOUND','No draw has been made.',404);return json(JSON.parse(c.draw));
     }
     const user=await this.session(request);
-    if(actionPath==='me'&&method==='GET')return json({...channels(s,c,user),member:s.one('SELECT code,consent_revision,disqualified,reason FROM members WHERE campaign_id=? AND user_id=?',c.id,user),entries:s.all('SELECT id,action_id,period,status,points,evidence,created_at,note FROM entries WHERE campaign_id=? AND user_id=? ORDER BY created_at DESC LIMIT 500',c.id,user),stats:s.stats(c.id,user)});
+    if(actionPath==='me'&&method==='GET')return json({...channels(s,c,user),testMode:s.tester(c.id)===user,member:s.one('SELECT code,consent_revision,disqualified,reason FROM members WHERE campaign_id=? AND user_id=?',c.id,user),entries:s.all('SELECT id,action_id,period,status,points,evidence,created_at,note FROM entries WHERE campaign_id=? AND user_id=? ORDER BY created_at DESC LIMIT 500',c.id,user),stats:s.stats(c.id,user)});
     if(actionPath==='join'&&method==='POST'){
       const data=await body(request);canEnter(c,now);
       if(data.accepted!==true||data.revision!==c.revision)fail('RULES_REQUIRED','Read and accept the current campaign rules.',409);
@@ -171,7 +182,10 @@ export class CampaignLedger {
     }
     s.rate('claim:'+user,15,now);const data=await body(request);
     const existing=s.one('SELECT id,status FROM entries WHERE campaign_id=? AND user_id=? AND action_id=? AND period=?',c.id,user,a.id,period);
-    if(existing && existing.status!=='rejected')return json({id:existing.id,status:existing.status,duplicate:true});
+    const testOnly=data.testOnly===true;
+    if(testOnly&&(user!==s.tester(c.id)||a.mode!=='api'||!a.type.startsWith('x_')))
+      fail('FORBIDDEN','This check is only available to the House test account.',403);
+    if(!testOnly&&existing&&existing.status!=='rejected')return json({id:existing.id,status:existing.status,duplicate:true});
     let evidence=string(data.evidence||'',3000,'evidence',false);
     let status='approved',proof={method:a.mode},proofKey=null,instagram=null,challengeID=null;
     let bot=null;
@@ -219,6 +233,7 @@ export class CampaignLedger {
       const token=await accessToken(identity,this.env,t=>s.run('UPDATE identities SET tokens=? WHERE provider=? AND subject=?',t,provider,identity.subject));
       const result=await verifyAction(a,identity,token,evidence,verificationTerms(c),now);
       if(!result.verified)fail('NOT_VERIFIED','The platform has not confirmed this action. Complete it, then try again.',409);
+      if(testOnly)return json({testOnly:true,verified:true});
       proof=result.proof;proofKey=result.key||null;
       if(a.type==='x_reply'||a.type==='x_quote'){
         // Keep only the verified public URL, never the text or tracking parameters.
@@ -422,15 +437,25 @@ export class CampaignLedger {
           if(fresh.doc.actions.some(a=>a.mode==='confirmation')&&(!emailConfigured(this.env)||!this.env.CAMPAIGNS_TOKEN_KEY))fail('CONNECTION_REQUIRED','Configure email verification and encrypted storage before using confirmed newsletter entries.',409);
         }
         s.run('UPDATE campaigns SET status=?,seed=?,commitment=?,doc=?,revision=revision+1,updated_at=? WHERE id=?',data.status,seed,commitment,JSON.stringify(fresh.doc),now,c.id);
+        if(fresh.doc.slug==='herd'&&c.status==='draft'&&data.status==='live')s.log('system','herd.post-policy',c.id,{tag:'#bullenciaga',previous:null},now);
         if(launch)s.log('owner','campaign.launch-post',c.id,{post:launch.post,actions:launch.ids},now);
         s.log('owner','campaign.'+data.status,c.id,{commitment},now);
       });return json(publicCampaign(s.campaign(c.id),s.stats(c.id),true));
     }
     if(part==='winner-contacts'&&method==='GET')return json({contacts:await winnerContacts(s,this.env,c)});
+    if(part==='qualified'&&method==='GET'){
+      const offset=Math.max(0,Math.min(1000000,parseInt(url.searchParams.get('offset'))||0));
+      const rows=s.qualifiedRows(c.id,offset);
+      const total=s.qualifiedCount(c.id),test=s.tester(c.id);
+      const testing=Boolean(test&&s.one('SELECT 1 FROM members WHERE campaign_id=? AND user_id=?',c.id,test));
+      return json({people:rows.slice(0,100),total,points:s.stats(c.id).points,testing,nextOffset:rows.length>100?offset+100:null});
+    }
     if(part==='entries'&&method==='GET'){
       const offset=Math.max(0,Math.min(1000000,parseInt(url.searchParams.get('offset'))||0)),filter=url.searchParams.get('status');
       const clauses=['e.campaign_id=?'],args=[c.id];if(['pending','approved','rejected','revoked'].includes(filter)){clauses.push('e.status=?');args.push(filter);}
       const entries=s.all(`SELECT e.id,e.user_id,e.action_id,e.period,e.status,e.points,e.evidence,e.created_at,e.updated_at,e.note,u.name,m.disqualified,m.contact FROM entries e JOIN users u ON u.id=e.user_id JOIN members m ON m.campaign_id=e.campaign_id AND m.user_id=e.user_id WHERE ${clauses.join(' AND ')} ORDER BY e.created_at,e.id LIMIT 501 OFFSET ?`,...args,offset);
+      const test=s.tester(c.id);
+      for(const entry of entries)entry.testMode=entry.user_id===test||(entry.action_id==='referral'&&entry.period===test);
       for(const entry of entries)entry.accounts=s.all('SELECT provider,subject,label FROM identities WHERE user_id=?',entry.user_id);
       const more=entries.length>500;return json({entries:entries.slice(0,500),nextOffset:more?offset+500:null,stats:s.stats(c.id),window:c.window});
     }
@@ -466,8 +491,8 @@ export class CampaignLedger {
       if(fresh.window&&(fresh.window.qualified<fresh.window.minimum||fresh.window.phase!=='closed'))fail('WINDOW_ACTIVE','Wait for the minimum and the full entry window before drawing.',409);
       if(fresh.status!=='closed')fail('CLOSE_FIRST','Close the campaign before drawing.',409);
       if(fresh.snapshot){snapshot=JSON.parse(fresh.snapshot);return;}
-      if(s.one("SELECT count(*) AS n FROM entries WHERE campaign_id=? AND status='pending'",c.id).n)fail('PENDING_REVIEWS','Resolve pending entries before freezing the draw.',409);
-      const rows=s.all("SELECT e.user_id, sum(e.points) AS points FROM entries e JOIN members m ON m.campaign_id=e.campaign_id AND m.user_id=e.user_id WHERE e.campaign_id=? AND e.status='approved' AND m.disqualified=0 GROUP BY e.user_id ORDER BY e.user_id",c.id);
+      if(s.pendingCount(c.id))fail('PENDING_REVIEWS','Resolve pending entries before freezing the draw.',409);
+      const rows=s.qualifiedRows(c.id);
       if(fresh.doc.minimumEntrants && rows.length<fresh.doc.minimumEntrants)fail('MINIMUM_NOT_MET','Too few qualified entrants to draw.',409);
       if(!rows.length)fail('NO_ENTRIES','No eligible entries are available.',409);
       // Random internal entrant IDs are the public pseudonyms; no wallets,

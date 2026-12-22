@@ -53,7 +53,7 @@ if(process.env.CAMPAIGN_TEST_SOCIAL==='1'){
     if(process.env.CAMPAIGN_TEST_EMAIL==='1'&&String(url).startsWith('https://abcdefghijklmnopqrst.supabase.co/auth/v1/'))return previousFetch(url,options);
     if(String(url)==='https://api.x.com/2/oauth2/token')return Response.json({access_token:'fixture-only'});
     if(String(url)==='https://api.x.com/2/users/me')return Response.json({data:{id:'333',username:'test'}});
-    const post=(id,type)=>({id,author_id:'333',created_at:new Date().toISOString(),referenced_tweets:[{id:'987654321',type}]});
+    const post=(id,type)=>({id,text:'I would take the ghost bull #bullenciaga',author_id:'333',created_at:new Date().toISOString(),referenced_tweets:[{id:'987654321',type}]});
     if(String(url).startsWith('https://api.x.com/2/tweets/search/recent?')){
       const q=new URL(url).searchParams.get('query');
       return Response.json({data:q==='from:test quotes_of_tweet_id:987654321 -is:retweet'?[post('10444','quoted')]:[]});

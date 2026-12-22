@@ -1,7 +1,7 @@
-import {cutoffFor, fail, validateCampaign, randomToken, string} from './model.mjs';
+import {HOUSE_X,cutoffFor, fail, validateCampaign, randomToken, string} from './model.mjs';
 import {providerJSON} from './providers.mjs';
 
-export const HOUSE_X = '2118971614633037824';
+export {HOUSE_X};
 export async function checkHouseX(env,fetcher=fetch){
   if(!env.CAMPAIGNS_X_BEARER)fail('NOT_CONFIGURED','House X access is unavailable.',503);
   const x=await providerJSON('https://api.x.com/2/users/by/username/bullenciagahq',{headers:{Authorization:'Bearer '+env.CAMPAIGNS_X_BEARER}},fetcher);
