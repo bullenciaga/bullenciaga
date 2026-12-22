@@ -96,8 +96,62 @@ async function paginatedMatch(url, wanted, access, fetcher, maxPages=5) {
   fail('INCOMPLETE_CHECK','This account needs a larger platform check. Please contact the campaign organizer; no points were awarded.',503);
 }
 export function postID(value) {
-  try {const u=new URL(value);if(!['x.com','www.x.com','twitter.com','www.twitter.com'].includes(u.hostname))return null;return u.pathname.match(/^\/[\w]+\/status\/(\d{1,25})(?:\/|$)/)?.[1] || null;}catch{return null;}
+  try {
+    const u=new URL(value);
+    if(u.protocol!=='https:'||u.port||u.username||u.password||!/^(?:(?:www|mobile)\.)?(?:x|twitter)\.com$/.test(u.hostname))return null;
+    return u.pathname.match(/^\/(?:\w+|i\/web)\/status\/(\d{1,25})(?:\/|$)/)?.[1]||null;
+  }catch{return null;}
 }
+
+// A search hit and a pasted link must prove exactly the same thing. A campaign
+// URL, a repost and a reply elsewhere in the conversation are not a quote.
+function matchesContribution(post,action,identity,campaign,now) {
+  const created=Date.parse(post?.created_at),reference=action.type==='x_reply'?'replied_to':'quoted';
+  const start=action.launchAt?Date.parse(action.launchAt):Math.max(Date.parse(campaign.startsAt),action.addedAt?Date.parse(action.addedAt):0);
+  const end=campaign.endsAt===null?Infinity:Date.parse(campaign.endsAt);
+  return typeof post?.id==='string' && /^\d{1,25}$/.test(post.id) && post.id!==action.targetId &&
+    post.author_id===identity.subject && Array.isArray(post.referenced_tweets) &&
+    post.referenced_tweets.some(r=>r.type===reference && r.id===action.targetId) &&
+    !post.referenced_tweets.some(r=>r.type==='retweeted') &&
+    Number.isFinite(created) && created>=start && created<end && created<=now+30000 &&
+    (action.frequency!=='daily'||periodFor(action,campaign,created)===periodFor(action,campaign,now));
+}
+
+async function contribution(action,identity,token,evidence,campaign,now,fetcher){
+  const what=action.type==='x_reply'?'reply':'quote';
+  const headers={Authorization:'Bearer '+token};
+  const fields='author_id,referenced_tweets,created_at';
+  const pasted=String(evidence||'').trim();
+  if(pasted){
+    const id=postID(pasted);
+    if(!id)fail('POST_URL_REQUIRED',`Paste the X link to your own ${what}.`);
+    const result=await providerJSON(`https://api.x.com/2/tweets/${id}?tweet.fields=${fields}`,{headers},fetcher);
+    if(result.errors?.length||result.data?.id!==id||!matchesContribution(result.data,action,identity,campaign,now))return null;
+    return id;
+  }
+  // One bounded, author-filtered request, only when this entrant presses Verify.
+  // Never run a timeline poll or accept a username supplied by the browser.
+  const name=String(identity.label||'').replace(/^@/,'');
+  if(!/^[A-Za-z0-9_]{1,15}$/.test(name)||!/^\d{1,25}$/.test(action.targetId))
+    fail('POST_URL_REQUIRED',`Paste the X link to your own ${what}.`,409);
+  const operator=action.type==='x_reply'?'in_reply_to_tweet_id':'quotes_of_tweet_id';
+  const u=new URL('https://api.x.com/2/tweets/search/recent');
+  u.searchParams.set('query',`from:${name} ${operator}:${action.targetId} -is:retweet`);
+  u.searchParams.set('tweet.fields',fields);
+  u.searchParams.set('max_results','10');
+  let result;
+  try{result=await providerJSON(u.href,{headers},fetcher);}
+  catch(error){
+    if(error.code==='RECONNECT')throw error;
+    fail('POST_URL_REQUIRED',`X search is unavailable. Paste your ${what} link below to verify it directly.`,409);
+  }
+  if(!result.errors?.length&&Array.isArray(result.data)){
+    const match=result.data.find(p=>matchesContribution(p,action,identity,campaign,now));
+    if(match)return match.id;
+  }
+  fail('POST_URL_REQUIRED',`We couldn’t find your ${what} yet. Paste its link below or try again in a moment.`,409);
+}
+
 export async function verifyAction(action, identity, token, evidence, campaign, now=Date.now(), fetcher=fetch) {
   if(!identity || identity.provider !== (action.type.startsWith('x_')?'x':'discord'))fail('CONNECT_ACCOUNT','Connect the relevant social account first.',401);
   let verified=false, key='';
@@ -111,11 +165,9 @@ export async function verifyAction(action, identity, token, evidence, campaign, 
   else if(action.type==='x_like')verified=await paginatedMatch(`https://api.x.com/2/users/${identity.subject}/liked_tweets`,action.targetId,token,fetcher);
   else if(action.type==='x_repost')verified=await paginatedMatch(`https://api.x.com/2/tweets/${action.targetId}/retweeted_by`,identity.subject,token,fetcher);
   else if(['x_reply','x_quote'].includes(action.type)){
-    const id=postID(evidence);if(!id)fail('POST_URL_REQUIRED','Paste the URL of your reply or quote post.');
-    const result=await providerJSON(`https://api.x.com/2/tweets/${id}?tweet.fields=author_id,referenced_tweets,created_at`,{headers:{Authorization:`Bearer ${token}`}},fetcher);
-    const post=result.data,created=Date.parse(post?.created_at);
-    verified=!!(!result.errors?.length&&post?.id===id&&post?.author_id===identity.subject && post.referenced_tweets?.some(r=>r.id===action.targetId && r.type===(action.type==='x_reply'?'replied_to':'quoted')) && Number.isFinite(created) && created>=(action.launchAt?Date.parse(action.launchAt):Math.max(Date.parse(campaign.startsAt),action.addedAt?Date.parse(action.addedAt):0)) && created<(campaign.endsAt===null?Infinity:Date.parse(campaign.endsAt)) && (action.frequency!=='daily' || periodFor(action,campaign,created)===periodFor(action,campaign,now)));
-    key=`x:${id}`;
+    const id=await contribution(action,identity,token,evidence,campaign,now,fetcher);
+    verified=Boolean(id);
+    if(id)key='x:'+id;
   }else if(action.type==='discord_join'){
     let response;try{response=await fetcher(`https://discord.com/api/v10/users/@me/guilds/${action.targetId}/member`,{headers:{Authorization:`Bearer ${token}`},redirect:'manual',signal:AbortSignal.timeout(12000)});}catch{fail('PROVIDER_UNAVAILABLE','Discord did not respond. Try again later.',503);}
     if(response.status===404)return {verified:false,key:''};

@@ -220,6 +220,10 @@ export class CampaignLedger {
       const result=await verifyAction(a,identity,token,evidence,verificationTerms(c),now);
       if(!result.verified)fail('NOT_VERIFIED','The platform has not confirmed this action. Complete it, then try again.',409);
       proof=result.proof;proofKey=result.key||null;
+      if(a.type==='x_reply'||a.type==='x_quote'){
+        // Keep only the verified public URL, never the text or tracking parameters.
+        evidence='https://x.com/i/status/'+proofKey.slice(2);
+      }
     }
     const result=s.transaction(()=>{
       const fresh=s.requireCampaign(c.id);canEnter(fresh,Date.now());this.member(fresh,user);

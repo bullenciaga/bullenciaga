@@ -313,12 +313,6 @@ button.quiet:focus-visible,.text-link:focus-visible{outline-offset:1px}
 .waiting-post{cursor:default;color:var(--muted)}
 .waiting-post:after{visibility:hidden}
 .action-summary.waiting-post:hover strong{text-decoration:none}
-.pick-bull{padding:0;border:none;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px}
-.pick-bull legend{font-size:13px}
-.pick-bull label{border:1px solid var(--line);display:flex;align-items:center;gap:6px;padding:12px 14px;cursor:pointer;margin-top:8px;font-size:14px}
-.pick-bull label:has(input:checked){border-color:var(--ink)}
-.pick-bull input{width:16px;accent-color:var(--ink);margin:0}
-.pick-bull .button{flex:auto}
 .herd-live .detail-copy{padding-top:0}
 .herd-live .herd-prizes{margin:24px 0 14px}
 .herd-live .share-page{font-size:13px;margin:6px 0 14px}
@@ -395,4 +389,35 @@ button.quiet:focus-visible,.text-link:focus-visible{outline-offset:1px}
   .window-head strong{font-size:15px}
   .prize-winner{grid-template-columns:1fr}
   .pass-intro .draw-window p,.detail-copy .draw-window p{font-size:12px}
+}
+
+.toast{pointer-events:none}
+/* The prize choice is a caption helper. Only Verify submits a claim. */
+.herd-share,.compose-controls{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.pass-meta{flex-wrap:wrap}
+.herd-share .text-link,.compose-controls .text-link,.proof-link summary{display:inline-flex;align-items:center;min-height:40px;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.quote-picks{border:0;padding:0;min-width:0;margin:16px 0 6px}
+.quote-picks legend{padding:0;font-size:14px;font-weight:600}
+.quote-picks>div:first-of-type{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:380px}
+.quote-picks>div:first-of-type label{margin:10px 0 0;position:relative;cursor:pointer;background:var(--white);border:1px solid var(--line);color:var(--ink)}
+.quote-picks img{display:block;width:100%;height:auto;aspect-ratio:1}
+.quote-picks span{display:block;text-align:center;padding:9px 0;font-size:14px;font-weight:600}
+.quote-picks input{position:absolute;opacity:0;width:1px;height:1px;left:0;bottom:0;padding:0}
+.quote-picks label:is(:hover,:has(input:checked)){border-color:var(--ink)}
+.quote-picks label:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px}
+.quote-picks input:checked~span{color:var(--paper);background:var(--ink)}
+.quote-picks input:checked~span:before{content:'✓ ';font-size:12px}
+.action-body [data-quote-edit] label,.action-body .proof-link label{font-size:13px;margin-top:12px}
+.action-body [data-caption],.proof-link input{display:block;width:100%;line-height:1.45;font-size:14px;margin:6px 0}
+.quote-picks small,.proof-link small,.x-task [data-check-error]{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin:6px 0 10px}
+.x-task .status-message{margin:10px 0 0}
+.x-task [data-check-error]{color:var(--ink);padding-left:12px;border-left:2px solid currentColor}
+.proof-link summary{display:list-item;cursor:pointer;line-height:40px}
+.proof-link[open] summary{border-bottom:1px solid var(--line)}
+.x-task .action-controls{margin-top:8px}
+@media(max-width:760px){
+  .herd-share,.pass-meta{gap:4px 12px}
+  .pass-meta .text-link{font-size:12px}
+  .action-body [data-caption],.proof-link input{font-size:16px}
+  .x-task :is(.button,.text-link),.herd-share .text-link{min-height:44px}
 }

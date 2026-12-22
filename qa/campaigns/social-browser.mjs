@@ -1,6 +1,7 @@
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
-import {ownerKey,testWallet} from './fixture.mjs';
+import {checkHerdIntents} from './herd-flow.mjs';
+import {ownerKey,testWallet,campaign} from './fixture.mjs';
 import fs from 'node:fs/promises';
 const require=createRequire(import.meta.url),{chromium}=require(process.env.CAMPAIGN_PLAYWRIGHT||'playwright');
 const base=process.env.CAMPAIGN_TEST_BASE||'http://127.0.0.1:8953',out=process.env.CAMPAIGN_SCREENSHOTS||'/tmp/campaign-social-screens';
@@ -40,5 +41,16 @@ try{
   await page.locator('[data-tgcode=tg]').fill('345.'+'f'.repeat(24));await snap('member-phone');
   await page.locator('[data-claim=tg]').click();await page.getByText('Entries saved.').waitFor();
   assert.equal(await page.locator('.stat-grid strong').first().textContent(),'3');
-  assert.deepEqual(errors,[]);console.log('Social flows passed · admin readiness, adding a post, locked claims, private Telegram handoff, reload and verified credit');
+  const admin=base+'/campaigns/api/admin/campaigns',headers={Origin:base,authorization:'Bearer '+ownerKey};
+  const data=campaign({slug:'herd',minimumEntrants:25,referral:{enabled:false},prizes:[349,759,445].map(n=>({name:'HERD #'+n,quantity:1})),
+    actions:[...['like','repost','quote','reply'].map((name,i)=>({id:'x-'+name,type:'x_'+name,mode:'launch',points:[2,3,5,1][i]})),
+      {id:'x-follow',type:'x_follow',mode:'api',points:5,target:'https://x.com/bullenciagahq'}]});
+  const draft=await page.request.post(admin,{headers,data});assert.equal(draft.status(),201,await draft.text());
+  const {id,revision}=await draft.json();
+  const launch=await page.request.post(admin+'/'+id+'/status',{headers,data:{revision,status:'live',launchURL:'https://x.com/bullenciagahq/status/987654321'}});
+  assert.equal(launch.status(),200,await launch.text());
+  await page.goto(base+'/campaigns/herd');await page.locator('#consent').check();await page.locator('#join-campaign').click();
+  await page.getByText('You’re in. Choose your actions below.',{exact:false}).waitFor();
+  await checkHerdIntents(page,snap);
+  assert.deepEqual(errors,[]);console.log('Social flows passed, including HERD intents, X return, search and proof fallback · admin readiness, adding a post, locked claims, private Telegram handoff, reload and verified credit');
 }finally{await browser.close();}

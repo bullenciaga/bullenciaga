@@ -67,14 +67,14 @@ function tile(c){return `<a class="campaign-tile" href="/campaigns/${esc(c.slug)
 const passActions=[
   ['x_like','Like the giveaway post',2,'api','Like the original post on X, then connect X to check your like. Likes are private and need the account that liked the post.'],
   ['x_repost','Repost the giveaway',3,'api','Repost the original on X. Return here to check it once.'],
-  ['x_quote','Quote it with your pick',5,'api','Which bull would you take home, and why? Add your own comment and paste the link to your quote here.'],
+  ['x_quote','Quote it with your pick',5,'api','Pick a bull and edit the suggested line. Quote the original on X, then return to verify.'],
+  ['x_reply','Leave a reply on X',1,'api','What would you name your bull? Reply directly to the launch post in your own words and include #giveaway.'],
   ['x_follow','Follow @bullenciagahq',5,'api','Already following? Connect X and check your existing follow.'],
   ['ondisplay','Create an on display. account',5,'account','Confirm your email with a one-time code. Existing on display. accounts count too.'],
   ['telegram','Join Telegram',3,'bot','Already in the group? Get your private campaign code from BULLENBOT. New members can join first.'],
   ['discord_join','Join Discord',3,'api','Already in the server? Connect Discord to check membership. New members should finish the welcome steps first.'],
   ['youtube','Visit BULLENCIAGA on YouTube',2,'visit','Visit @bullenciagafilms and subscribe if you like the films. The channel visit counts either way.'],
   ['visit','Visit the House',1,'visit','Explore bullenciaga.com and return here to claim your point.'],
-  ['question','Spot the detail',1,'answer','Which of the three bulls is wearing a black hoodie? Look closely at the artwork and pick its number.']
 ].map(([type,label,points,mode,instructions])=>({type,label,points,mode,instructions,id:type,frequency:'once'}));
 
 // The same platform marks as the House footer, Telegram's own mark and the on display. framing icon.
@@ -86,9 +86,10 @@ const brands={
   telegram:`<img src="/assets/giveaways/guest-pass/telegram.svg" alt="" width="24" height="24">`,
 };
 function symbol(type){
-  const key=['x_like','x_repost','x_quote'].includes(type)?type:type.startsWith('x_')?'x':type;
+  const key=['x_like','x_repost','x_quote','x_reply'].includes(type)?type:type.startsWith('x_')?'x':type;
   if(Object.hasOwn(brands,key))return `<span class="brand brand-${key}">${brands[key]}</span>`;
   const paths={
+    x_reply:'<path d="M20 17a3 3 0 0 1-3 3h-6l-7 3v-6a4 4 0 0 1-1-3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v7a4 4 0 0 1-1 3Z"/><path d="M8 9h8M8 13h5"/>',
     x_like:'<path d="M12 20.7 4 13c-5.8-6 2-13 8-6.5 6-6.5 13.8.5 8 6.5Z"/>',
     x_repost:'<path d="M2 9l4-4 4 4M6 5v11c0 1.7 1.3 3 3 3h4m9-4-4 4-4-4m4 4V8c0-1.7-1.3-3-3-3h-4"/>',
     x_quote:'<path d="M8 18 4 21v-5a8.6 8.6 0 0 1-2-5.5C2 5 7 2 12 2s10 3 10 8.5S17 19 12 19c-1.6 0-3-.3-4-1Z"/><path d="M8 8h2v3L8 13m6-5h2v3l-2 2"/>',
@@ -97,16 +98,115 @@ function symbol(type){
   };
   return paths[type]?`<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[type]}</svg>`:esc(icons[type]||'+');
 }
+// Move a stale confirmation out of the way as soon as the next step opens.
+app.addEventListener('click',e=>{
+  if(e.target.closest('[data-expand],.x-task'))$('#toast').hidden=true;
+},true);
+const giveawayLink='https://bullenciaga.com/campaigns/herd';
+const picks=[
+  {number:349,text:'the cap fits over the horns. that settles it.'},
+  {number:759,text:'the other two look like they have outstanding warrants.'},
+  {number:445,text:'hoodie on. notifications off.'}
+];
+const xLabels={x_like:'Like on X',x_repost:'Repost on X',x_quote:'Quote on X',x_reply:'Reply on X',x_follow:'Follow on X'};
+function intent(path,params){
+  return 'https://x.com/intent/'+path+'?'+new URLSearchParams(params);
+}
+function intentLink(link,caption,role,cls='button light'){
+  return `<a class="${cls}" href="${esc(link)}" data-intent="${role}" target="_blank" rel="noopener noreferrer">${esc(caption)} ↗</a>`;
+}
 function shareButton(){
-  return '<button class="text-link share-page" type="button" data-share-herd>Copy giveaway link ↗</button>';
+  const url=intent('tweet',{text:'three bulls, three winners. which one would you take home?',url:giveawayLink});
+  return `<div class="herd-share">${intentLink(url,'Share on X','share','text-link')}<button class="text-link share-page" type="button" data-share-herd>Copy link</button></div>`;
 }
 app.addEventListener('click',async e=>{
-  if(!e.target.closest('[data-share-herd]'))return;
-  try{await navigator.clipboard.writeText('https://bullenciaga.com/campaigns/herd');toast('Giveaway link copied.');}
-  catch{toast('https://bullenciaga.com/campaigns/herd');}
+  if(e.target.closest('[data-share-herd]')){
+    try{await navigator.clipboard.writeText(giveawayLink);toast('Giveaway link copied.');}
+    catch{prompt('Copy the giveaway link',giveawayLink);}
+    return;
+  }
+  const link=e.target.closest('a[data-intent]');
+  // Keep the original anchor for mobile app handoff, blocked windows and modifier clicks.
+  if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||
+    !matchMedia('(pointer: fine) and (min-width: 800px)').matches||link.origin!=='https://x.com')return;
+  let win;
+  try{
+    win=window.open('about:blank','_blank','popup,width=600,height=720,scrollbars=yes,resizable=yes');
+    if(!win)return;
+    win.opener=null;
+    win.location.replace(link.href);
+    e.preventDefault();
+  }catch{win?.close();}
 });
+function quotePicker(id,original){
+  return `<fieldset class="quote-picks" data-picks data-original="${esc(original||'')}">
+    <legend>Who are you taking home?</legend>
+    <div>${picks.map(({number})=>`<label><input type="radio" name="bull-${esc(id)}" value="${number}"><img width="112" height="112" alt="" src="/assets/giveaways/guest-pass/herd-${number}.webp"><span>#${number}</span></label>`).join('')}</div>
+    <div data-quote-edit hidden>
+      <label>Your quote <textarea data-caption rows="3" maxlength="225" placeholder="Why this bull?"></textarea></label>
+      <small>Keep #giveaway in your quote. Your pick doesn’t change the draw.</small>
+      ${original?`<div class="compose-controls">${intentLink(intent('tweet',{url:original}),'Quote on X','x_quote','button')}<button type="button" data-copy-quote class="text-link">Copy text</button></div><small>Plain link in X? Copy your text, open the original and choose Repost → Quote.</small>`:'<small>Preview only. You’ll be able to quote the launch post when it’s linked.</small>'}
+    </div>
+  </fieldset>`;
+}
+const quoteDrafts=new WeakMap();
+function updatePick(box,chosen){
+  const radio=$('input:checked',box);
+  $('[data-quote-edit]',box).hidden=!radio;
+  if(!radio)return;
+  const pick=picks.find(x=>x.number===Number(radio.value));
+  const field=$('[data-caption]',box);
+  const captions=quoteDrafts.get(box)||new Map();
+  if(chosen)field.value=captions.get(pick.number)??`#${pick.number}. ${pick.text}\n\n#giveaway`;
+  captions.set(pick.number,field.value);
+  quoteDrafts.set(box,captions);
+  const a=$('[data-intent=x_quote]',box);
+  if(a)a.href=intent('tweet',{text:field.value.trim(),url:box.dataset.original});
+}
+app.addEventListener('input',e=>{
+  const box=e.target.closest('[data-picks]');
+  if(box){updatePick(box,e.target.matches('input[type=radio]'));const reset=$('#reset-demo');if(reset)reset.disabled=false;}
+});
+app.addEventListener('click',async e=>{
+  const btn=e.target.closest('[data-copy-quote]');if(!btn)return;
+  const field=$('[data-caption]',btn.closest('[data-picks]'));
+  try{await navigator.clipboard.writeText(field.value);toast('Quote text copied.');}
+  catch{field.focus();field.select();}
+});
+
+function proofInput(block){
+  const field=$('[data-evidence]',block);
+  return field?.closest('.proof-link')?.open===false?'':field?.value.trim()||'';
+}
+function xActivity(a,linked,e){
+  const quote=a.type==='x_quote',reply=a.type==='x_reply';
+  const original=a.launchAt?'https://x.com/bullenciagahq/status/'+a.targetId:'https://x.com/i/status/'+a.targetId;
+  const picker=quote&&campaign.slug==='herd'&&campaign.prizes.length===3&&campaign.prizes.every(prizeArt);
+  const target=a.type==='x_follow'?intent('follow',{user_id:a.targetId}):
+    a.type==='x_like'?intent('like',{tweet_id:a.targetId}):
+    a.type==='x_repost'?intent('retweet',{tweet_id:a.targetId}):
+    reply?intent('tweet',{in_reply_to:a.targetId,...(campaign.slug==='herd'?{text:'#giveaway'}:{})}):intent('tweet',{url:original});
+  const kind=quote?'quote':'reply';
+  const verify=({x_quote:'Verify quote',x_reply:'Verify reply',x_like:'Verify like',x_repost:'Verify repost',x_follow:'Verify follow'})[a.type];
+  return `<div class="x-task">
+    ${picker?quotePicker(a.id,original):''}
+    <div class="compose-controls">
+      ${picker?'':intentLink(target,xLabels[a.type],a.type,'button')}
+      <a class="text-link" href="${esc(a.target)}" target="_blank" rel="noopener noreferrer">${a.type==='x_follow'?'View profile':'Original post'} ↗</a>
+    </div>
+    <p class="status-message">${quote||reply?'Already posted? Verify your '+kind+' here.':'Already done this? You can verify it directly.'}</p>
+    <div data-check-error role="status" hidden></div>
+    ${reply||quote?`<details class="proof-link"><summary>Paste your ${kind} link instead</summary>
+      <label>Link to your ${kind}<input type="url" autocomplete="off" inputmode="url" data-evidence="${esc(a.id)}" value="${esc(e?.evidence||'')}" maxlength="1200" placeholder="https://x.com/yourname/status/…"></label>
+      <small>Use Share → Copy link on your own ${kind}. Leave this empty to search X.</small></details>`:''}
+    <div class="action-controls">
+      <button class="button ${linked?'light':''}" data-connect="x">${linked?'Reconnect':'Connect'} X</button>
+      <button class="button ${linked?'':'light'}" data-claim="${esc(a.id)}">${verify}</button>
+    </div></div>`;
+}
+
 function explainDemo(){
-  $('#rules-content').innerHTML='<h2>How entries work</h2><p>When a giveaway opens, sign in and accept its rules. Each approved point adds one entry to the draw. You can choose which activities to complete.</p><h3>Claims and reviews</h3><p>Some activities are checked automatically. If a team member has to check your claim, it stays pending until approved.</p><h3>Preview mode</h3><p>Try any activity without making a real submission. Nothing is sent to a social network. Leaving this page clears the example.</p>';
+  $('#rules-content').innerHTML='<h2>How entries work</h2><p>When a giveaway opens, sign in and accept its rules. Each approved point adds one entry to the draw. You can choose which activities to complete.</p><h3>On X</h3><p>Like the original for 2 points, repost for 3, quote for 5 or reply directly for 1. Each counts once. Choose a bull for your quote, add your own words and include #giveaway in your quote or reply. Your pick doesn’t change the draw. A link by itself isn’t a quote.</p><p>After posting, come back to verify. If your quote or reply hasn’t appeared yet, paste the link to your own post. Opening X never earns points.</p><h3>Claims and reviews</h3><p>Some activities are checked automatically. If a team member has to check your claim, it stays pending until approved.</p><h3>Preview mode</h3><p>Try any activity without making a real submission. No points are saved. Share on X opens an optional draft that you control. Sharing the page earns no entries.</p>';
   $('#rules-dialog').showModal();
 }
 function renderDemo(){
@@ -124,13 +224,13 @@ function renderDemo(){
       <button class="text-link" id="open-rules">How it works <span aria-hidden="true">↗</span></button></div></section>
     <section class="entry-panel"><div class="demo-header"><div class="section-top"><h2>Ways to enter</h2><button class="text-link" id="reset-demo">Reset</button></div>
     <div class="meter-text"><span id="completed"></span><strong aria-live="polite" id="tried"></strong></div><progress aria-label="Example points" max="${total}" value="0"></progress></div>
-    ${passActions.map(a=>`<div class="action-row"><button class="action-summary" aria-expanded="false" data-expand="${a.id}" aria-controls="panel-${a.id}"><span class="action-icon">${symbol(a.type)}</span><span class="action-name"><strong>${a.label}</strong><small>${modeLabel(a)}</small></span><span class="action-points">+${a.points}</span></button><div class="action-body" id="panel-${a.id}" hidden><p>${a.instructions}</p><button class="button" data-try="${a.id}">Try this step</button></div></div>`).join('')}
+    ${passActions.map(a=>`<div class="action-row"><button class="action-summary" aria-expanded="false" data-expand="${a.id}" aria-controls="panel-${a.id}"><span class="action-icon">${symbol(a.type)}</span><span class="action-name"><strong>${a.label}</strong><small>${modeLabel(a)}</small></span><span class="action-points">+${a.points}</span></button><div class="action-body" id="panel-${a.id}" hidden><p>${a.instructions}</p>${a.type==='x_quote'?quotePicker(a.id,null):''}<button class="button" data-try="${a.id}">Try this step</button></div></div>`).join('')}
     <p class="demo-note">Try a step to see how points add up. No entries are saved in this preview.</p></section></div></div>`;
   function sync(){
     const points=passActions.reduce((n,a)=>n+(tried.has(a.id)?a.points:0),0);
     $('#completed').textContent=tried.size+' of '+passActions.length+' complete';
     $('#tried').textContent=points+' / '+total+' points';
-    $('progress').value=points;$('#reset-demo').disabled=!tried.size;
+    $('progress').value=points;$('#reset-demo').disabled=!tried.size&&!$('[data-picks] input:checked');
     for(const a of passActions){
       const on=tried.has(a.id),b=$('[data-expand="'+a.id+'"]');
       b.querySelector('.action-points').textContent=(on?'✓ ':'+')+a.points;
@@ -141,7 +241,7 @@ function renderDemo(){
   function toggle(b,open){b.setAttribute('aria-expanded',String(open));document.getElementById(b.getAttribute('aria-controls')).hidden=!open;}
   app.querySelectorAll('[data-expand]').forEach(b=>b.onclick=()=>{const open=b.getAttribute('aria-expanded')==='false';app.querySelectorAll('[data-expand]').forEach(x=>toggle(x,open&&x===b));});
   app.querySelectorAll('[data-try]').forEach(b=>b.onclick=()=>{const id=b.dataset.try;if(tried.has(id))tried.delete(id);else tried.add(id);sync();const row=$('[data-expand="'+id+'"]');toggle(row,false);row.focus({preventScroll:true});});
-  $('#reset-demo').onclick=()=>{tried.clear();sync();app.querySelectorAll('[data-expand]').forEach(b=>toggle(b,false));$('[data-expand]').focus({preventScroll:true});};
+  $('#reset-demo').onclick=()=>{tried.clear();for(const box of app.querySelectorAll('[data-picks]')){quoteDrafts.delete(box);box.querySelectorAll('input').forEach(r=>r.checked=false);$('[data-caption]',box).value='';updatePick(box,false);}sync();app.querySelectorAll('[data-expand]').forEach(b=>toggle(b,false));$('[data-expand]').focus({preventScroll:true});};
   $('#open-rules').onclick=explainDemo;sync();
 }
 async function landing(){
@@ -163,16 +263,18 @@ function renderAction(a){
   const linked=me.accounts?.some(x=>x.provider===provider);
   const bot=a.mode==='bot'&&!done&&!pending;
   const account=a.mode==='account', verify=account&&!linked&&!done;
+  const useX=a.mode==='api'&&Object.hasOwn(xLabels,a.type)&&!done&&!pending;
   const previous={x_follow:'Existing followers qualify.',discord_join:'Existing members qualify. No need to rejoin.',telegram:a.mode==='bot'?'Already a member? Go straight to Get campaign code.':'Existing members qualify.'};
   const known=previous[a.type]&&['api','bot'].includes(a.mode)&&!done&&!pending;
   const label=account?'on display.':a.type==='youtube'?'YouTube':a.type.startsWith('x_')?'X':a.type.startsWith('instagram')?'Instagram':a.type==='telegram'?'Telegram':a.type==='discord_join'?'Discord':'page';
   return `<div class="action-row"><button class="action-summary" data-expand="${esc(a.id)}" aria-expanded="false"><span class="action-icon">${symbol(a.type)}</span><span class="action-name"><strong>${esc(a.label)}</strong><small>${a.addedAt?'Bonus · ':''}${esc(modeLabel(a))}${a.frequency==='daily'?' · daily':''}${e?' · '+esc(e.status):''}</small></span><span class="action-points">${done?'✓ '+a.points:pending?'Pending':'+'+a.points}</span></button><div class="action-body" data-action-body="${esc(a.id)}" hidden>${known?`<p class="existing-member">${previous[a.type]}</p>`:''}<p>${esc(a.instructions||'Complete this action to earn entries.')}${a.addedAt?' Added '+esc(date(a.addedAt,campaign.timeZone))+'.':''}</p>${e?.note?`<div class="notice">${esc(e.note)}</div>`:''}
+  ${useX?xActivity(a,linked,e):`
   ${bot?`<div class="bot-code"><a class="button light" href="https://t.me/bullenciaga" target="_blank" rel="noopener noreferrer">Open Telegram group ↗</a><button type="button" class="button light" data-tgbot="${esc(a.id)}">Get campaign code</button><div data-tgpanel="${esc(a.id)}" hidden><a target="_blank" rel="noopener noreferrer" class="button" data-tgchat="${esc(a.id)}">Open BULLENBOT ↗</a><p>Press Start in the private chat, copy the campaign code, then return to this tab within 10 minutes.</p><label>Campaign code<input type="text" data-tgcode="${esc(a.id)}" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Paste from BULLENBOT"></label><small>Never enter a Telegram sign-in code here.</small></div></div>`:''}
-  ${a.mode==='review'||['x_reply','x_quote'].includes(a.type)?`<label>${a.mode==='api'?(a.type==='x_quote'?'Link to your quote':'Link to your reply'):'Post URL, proof link or evidence'}<textarea data-evidence="${esc(a.id)}" maxlength="3000" placeholder="${a.mode==='api'?'https://x.com/yourname/status/…':'Your handle, post link and supporting details'}" >${esc(e?.evidence||'')}</textarea></label>`:''}
-  ${a.mode==='answer'&&a.id==='spot-the-detail'&&campaign.slug==='herd'?`<fieldset class="pick-bull"><legend>Choose a HERD number</legend>${[349,759,445].map(n=>`<label><input type="radio" name="bull-choice" value="${n}" ${done?'disabled':''}> #${n}</label>`).join('')}</fieldset>`:a.mode==='answer'?`<label class="field">Your answer or code<input data-answer="${esc(a.id)}" maxlength="200" autocomplete="off"></label><p class="status-message">Capitalization and extra spaces do not matter. Five attempts per ten minutes.</p>`:''}
+  ${a.mode==='review'?`<label>Post URL, proof link or evidence<textarea data-evidence="${esc(a.id)}" maxlength="3000" placeholder="Your handle, post link and supporting details">${esc(e?.evidence||'')}</textarea></label>`:''}
+  ${a.mode==='answer'?`<label class="field">Your answer or code<input data-answer="${esc(a.id)}" maxlength="200" autocomplete="off"></label><p class="status-message">Capitalization and extra spaces do not matter. Five attempts per ten minutes.</p>`:''}
   ${ig?`<label class="field">Your Instagram username<input data-igusername="${esc(a.id)}" maxlength="30" placeholder="yourusername" autocapitalize="none"></label><button class="button light" data-igcode="${esc(a.id)}" ${done?'disabled':''}>Get my comment code</button><div data-igprompt="${esc(a.id)}" class="notice" hidden></div><p class="status-message">Add your personal code as a separate word in a new comment. We check the post, author and time directly with Instagram.</p>`:''}
   ${nl?'<p class="status-message">An optional House newsletter subscription. Entries require your permission and an email confirmation code. You can unsubscribe later without losing earned entries.</p>':''}
-  <div class="action-controls">${a.target&&!bot?`<a class="button light" href="${esc(a.target)}" target="_blank" rel="noopener noreferrer" data-visit="${esc(a.id)}">Open ${label} ↗</a>`:''}${a.mode==='api'&&!ig&&!done?`<button class="button light" data-connect="${esc(provider)}">${linked?'Reconnect':'Connect'} ${label}</button>`:''}<button class="button" data-claim="${esc(a.id)}" ${bot?'hidden':''} ${done||pending?'disabled':''}>${bot?'Check membership':verify?'Verify email':account&&!done?'Claim account points':done?'Entries earned':pending?'Awaiting review':a.mode==='review'?'Submit evidence':nl?'Confirm subscription':a.mode==='api'?'Check & claim':'Claim entries'}</button></div>${a.mode==='review'?'<p class="status-message">Points count after the organizer approves your evidence.</p>':''}${a.mode==='visit'?'<p class="status-message">Open the link first. Return in five seconds to claim.</p>':''}</div></div>`;
+  <div class="action-controls">${a.target&&!bot?`<a class="button light" href="${esc(a.target)}" target="_blank" rel="noopener noreferrer" data-visit="${esc(a.id)}">Open ${label} ↗</a>`:''}${a.mode==='api'&&!ig&&!done?`<button class="button light" data-connect="${esc(provider)}">${linked?'Reconnect':'Connect'} ${label}</button>`:''}<button class="button" data-claim="${esc(a.id)}" ${bot?'hidden':''} ${done||pending?'disabled':''}>${bot?'Check membership':verify?'Verify email':account&&!done?'Claim account points':done?'Entries earned':pending?'Awaiting review':a.mode==='review'?'Submit evidence':nl?'Confirm subscription':a.mode==='api'?'Check & claim':'Claim entries'}</button></div>${a.mode==='review'?'<p class="status-message">Points count after the organizer approves your evidence.</p>':''}${a.mode==='visit'?'<p class="status-message">Open the link first. Return in five seconds to claim.</p>':''}`}</div></div>`;
 }
 export function closeLabel(c){
   const w=c.window;
@@ -261,7 +363,7 @@ function renderDetail(){
       const info=document.createElement('details');info.className='prize-details';
       info.innerHTML='<summary>Prizes, eligibility &amp; draw details</summary>';
       const list=$('.prize-list',copy),meta=$('.details-meta',copy);
-      const rules=$('#open-rules'),share=$('.share-page',copy);
+      const rules=$('#open-rules'),share=$('.herd-share',copy);
       const tools=document.createElement('div');tools.className='pass-meta';
       tools.append(share,rules);
       list.before(tools,info);info.append(list,meta);
@@ -315,15 +417,20 @@ function renderDetail(){
   const returnKey='campaign-return:'+c.id;
   document.querySelectorAll('[data-connect]').forEach(b=>b.onclick=()=>{
     const row=b.closest('[data-action-body]'),id=row.dataset.actionBody;
-    const link=row.querySelector('[data-evidence]')?.value?.trim()||'';
-    try{sessionStorage.setItem(returnKey,JSON.stringify({id,link:/^https:\/\/(?:www\.)?(?:x|twitter)\.com\//i.test(link)?link.slice(0,512):'',user:me.user?.id,expires:Date.now()+600000}));}catch{}
+    const link=proofInput(row);
+    try{sessionStorage.setItem(returnKey,JSON.stringify({id,number:$('[data-picks] input:checked',row)?.value,caption:$('[data-caption]',row)?.value?.slice(0,225),link:/^https:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\//i.test(link)?link.slice(0,512):'',user:me.user?.id,expires:Date.now()+600000}));}catch{}
     connect(b.dataset.connect,b);
   });
   if(new URLSearchParams(location.search).has('connection'))try{
     const prior=JSON.parse(sessionStorage.getItem(returnKey));sessionStorage.removeItem(returnKey);
     if(prior?.expires>Date.now()&&(!prior.user||prior.user===me.user?.id)&&c.actions.some(x=>x.id===prior.id)){
       const row=$('[data-expand="'+prior.id+'"]');row.click();
-      const evidence=$('[data-evidence="'+prior.id+'"]');if(evidence&&prior.link)evidence.value=prior.link;
+      const evidence=$('[data-evidence="'+prior.id+'"]');if(evidence&&prior.link){evidence.value=prior.link;const panel=evidence.closest('details');if(panel)panel.open=true;}
+      const box=$('[data-picks]',row.closest('.action-row'));
+      if(box&&picks.some(x=>String(x.number)===prior.number)){
+        $('input[value="'+prior.number+'"]',box).checked=true;
+        $('[data-caption]',box).value=prior.caption||'';updatePick(box,false);
+      }
       row.scrollIntoView({block:'center'});
     }
   }catch{}
@@ -361,12 +468,23 @@ function renderDetail(){
     if(c.actions.find(a=>a.id===b.dataset.claim)?.mode==='account'&&!me.accounts?.some(x=>x.provider==='email')){
       showAccount();showEmail(await api('/email/pending'));return;
     }
-    const evidence=document.querySelector(`[data-evidence="${b.dataset.claim}"]`)?.value||'';
-    const id=b.dataset.claim,answer=id==='spot-the-detail'&&c.slug==='herd'?($('[name=bull-choice]:checked')?.value||''):(document.querySelector(`[data-answer="${id}"]`)?.value||''),challenge=$('[data-tgchat="'+id+'"]')?.dataset.ticket||commentChallenges.get(id)||'',code=$('[data-tgcode="'+id+'"]')?.value.trim()||'';
+    const block=b.closest('.action-body'),errorBox=$('[data-check-error]',block);
+    if(errorBox)errorBox.hidden=true;
+    const evidence=proofInput(block);
+    const id=b.dataset.claim,answer=document.querySelector(`[data-answer="${id}"]`)?.value||'',challenge=$('[data-tgchat="'+id+'"]')?.dataset.ticket||commentChallenges.get(id)||'',code=$('[data-tgcode="'+id+'"]')?.value.trim()||'';
     let result;try{result=await api(`/campaigns/${c.slug}/actions/${id}/claim`,{method:'POST',data:{evidence,answer,challenge,code}});}catch(error){if(error.code==='CONNECT_ACCOUNT'||error.code==='RECONNECT'||error.code==='OAUTH_REQUIRED'){
       const connectButton=b.closest('.action-body')?.querySelector('[data-connect]');connectButton?.focus();
-      throw new Error(error.code==='CONNECT_ACCOUNT'?'Connect your account first. You can verify an existing follow or membership.':'Reconnect your account, then check again.');
-    }if(error.code==='CONFIRM_NEWSLETTER'){showNewsletter(c.actions.find(a=>a.id===id));return;}throw error;}
+      throw new Error(error.code==='CONNECT_ACCOUNT'?'Connect the account you used, then verify the activity.':'Reconnect your account, then check again.');
+    }
+    const fallback=$('.proof-link',block);
+    if(fallback&&errorBox){
+      fallback.open=true;
+      errorBox.textContent=error.code==='NOT_VERIFIED'?'That post does not match your linked account, the original post or the entry window.':error.message;
+      errorBox.hidden=false;
+      $('[data-evidence]',block).focus();
+      return;
+    }
+    if(error.code==='CONFIRM_NEWSLETTER'){showNewsletter(c.actions.find(a=>a.id===id));return;}throw error;}
     try{sessionStorage.removeItem('campaign-tg:'+c.id+':'+id);}catch{}
     await loadDetail();toast(result.status==='pending'?'Evidence received. Your points will count once reviewed.':'Entries saved.');
   }));
