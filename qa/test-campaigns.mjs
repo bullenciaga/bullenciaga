@@ -578,3 +578,130 @@ local('published thresholds and the winner channel requirement cannot be removed
   assert.throws(()=>validateCampaign(campaign({minimumEntrants:1})));
   assert.throws(()=>validateCampaign(campaign({minimumEntrants:23.5})));
 });
+
+test('HERD requires a standalone hashtag and written text on either verification path',async()=>{
+  const now=Date.now(),cutover=now-30000;
+  const terms=campaign({slug:'herd',tagChangedAt:cutover}),who={provider:'x',subject:'333',label:'guest'};
+  for(const [type,reference] of [['x_reply','replied_to'],['x_quote','quoted']]){
+    const a={type,targetId:'100',frequency:'once'};
+    const post=(text,ts=now)=>({id:'202',text,author_id:who.subject,referenced_tweets:[{id:'100',type:reference}],created_at:new Date(ts).toISOString()});
+    const verify=(p,search=false)=>verifyAction(a,who,'fixture',search?'':'https://x.com/guest/status/202',terms,now,async url=>{
+      assert.ok(new URL(url).searchParams.get('tweet.fields').split(',').includes('text'));
+      return Response.json({data:search?[p]:p});
+    });
+    for(const search of [true,false]){
+      for(const value of [undefined,'#bullenciaga','Only plain text','Name #giveaway','Name #bullenciagahq',
+        '#bullenciaga_name Park','not#bullenciaga real','#bullenciaga #349 🐂!!','#bullenciaga @user #more 123',
+        '#bullenciaga $BULLEN @test_123 https://t.co/abc','#bullenciaga bullenciaga.com',
+        'here https://example.com/#bullenciaga','@test #bullenciaga #giveaway','Name #bullenciagaé']){
+        await assert.rejects(verify(post(value),search),e=>e.code==='POST_TEXT_REQUIRED',String(value));
+      }
+      for(const value of ['#Bullenciaga Sir Loin','Satoshi. #BULLENCIAGA!','牛 #bullenciaga','Żubr #bullenciaga','@test My pick #349 #bullenciaga https://t.co/abc']){
+        assert.equal((await verify(post(value),search)).verified,true);
+      }
+      assert.equal((await verify(post('Already posted #giveaway',cutover-1000),search)).verified,true);
+      await assert.rejects(verify(post('New #giveaway',cutover),search),e=>e.code==='POST_TEXT_REQUIRED');
+      await assert.rejects(verify(post('#giveaway',cutover-500),search),e=>e.code==='POST_TEXT_REQUIRED');
+    }
+    const result=await verifyAction(a,who,'fixture','',terms,now,async()=>Response.json({data:[post('#bullenciaga'),{...post('Name #bullenciaga'),id:'203'}]}));
+    assert.equal(result.key,'x:203');
+    assert.equal((await verify({...post('Name #bullenciaga'),author_id:'444'})).verified,false);
+  }
+});
+
+local('HERD tester stays active privately but is excluded from all totals, the threshold, referrals, and the draw',async h=>{
+  const original=Date.now;
+  let now=original();Date.now=()=>now;
+  try{
+    const c=await publish(h,campaign({slug:'herd',minimumEntrants:3,prizes:[{name:'Test',quantity:3}]}));
+    const s=h.ledger.store,owner=await h.user('House');
+    s.identify('x','2118971614633037824','changedHandle',owner.id);
+    const visitor=await h.user('Viewer');
+    s.identify('x','789','BULLENCIAGAHQ',visitor.id);
+    const root='/admin/campaigns/'+c.id,roster=()=>h.request(root+'/qualified',{admin:true});
+    const j=await join(h,c,visitor);
+    const test=await join(h,c,owner,j.value.referralCode);
+    assert.equal(test.status,200);
+    assert.equal((await claim(h,c,owner,'free')).value.points,1);
+    const review=await claim(h,c,owner,'creative');
+    assert.equal(review.value.status,'pending');
+    const me=(await h.request('/campaigns/herd/me',{cookie:owner.cookie})).value;
+    assert.equal(me.testMode,true);assert.equal(me.stats.points,1);
+    assert.equal((await h.request('/campaigns/herd/me',{cookie:visitor.cookie})).value.testMode,false);
+    assert.equal(s.stats(c.id).actions,0);assert.equal(s.stats(c.id).entrants,1);
+    assert.equal(s.stats(c.id).pending,0);assert.equal(s.stats(c.id).points,0);
+    assert.equal((await h.request(root+'/qualified',{cookie:visitor.cookie})).status,401);
+    assert.equal((await h.request('/campaigns/herd/qualified',{cookie:owner.cookie})).status,404);
+    assert.equal((await roster()).value.testing,true);
+    const q=await h.user();await join(h,c,q,test.value.referralCode);
+    await claim(h,c,visitor,'free');
+    const work=await claim(h,c,q,'creative');
+    const admin=(path,data)=>h.request(root+'/'+path,{admin:true,method:'POST',data});
+    assert.equal((await admin('review',{entryId:work.value.id,status:'approved'})).status,200);
+    assert.equal(s.stats(c.id,owner.id).points,1);
+    s.referral(s.requireCampaign(c.id),owner.id,now);
+    assert.equal(s.stats(c.id,visitor.id).points,1);
+    const current=(await roster()).value;
+    assert.equal(current.total,2);assert.equal(current.points,11);
+    assert.equal(current.people[1].handle,'BULLENCIAGAHQ');
+    assert.equal(current.people.some(p=>p.user_id===owner.id),false);
+    assert.equal(s.requireCampaign(c.id).window.reachedAt,null);
+    const last=await h.user();await join(h,c,last);await claim(h,c,last,'free');
+    assert.equal(s.requireCampaign(c.id).window.qualified,3);
+    const eligible=(await roster()).value;
+    assert.equal(eligible.points,12);assert.equal(eligible.people.length,3);
+    now=Date.parse(c.endsAt)+1000;
+    const drawn=await admin('draw',{confirm:'herd'});
+    assert.equal(drawn.status,200,JSON.stringify(drawn.value));
+    assert.equal(drawn.value.snapshot.rows.length,3);
+    assert.equal(drawn.value.winners.some(w=>w.participant===owner.id),false);
+    assert.ok(!JSON.stringify(drawn.value).includes('changedHandle'));
+    assert.equal(s.stats(c.id,owner.id).points,1);
+  }finally{Date.now=original;}
+});
+
+local('upgrading a live HERD preserves older posts and claims. Repeated House tests never save a proof or change points',async h=>{
+  xReady(h);
+  const {CampaignStore}=await import('../src/campaigns/store.mjs');
+  const current=await publish(h,campaign({slug:'herd',rules:'Original published terms. Use your own words and include #giveaway in a reply to the House.',actions:[
+    {type:'x_reply',mode:'api',id:'reply',points:1,target:'https://x.com/bullenciagahq/status/987654321',instructions:'Reply with #giveaway.'}
+  ]}));
+  let store=h.ledger.store;
+  const tester=await h.user('Test'),other=await h.user('Other'),late=await h.user('Late');
+  for(const [u,subject] of [[tester,'2118971614633037824'],[other,'123'],[late,'456']]){
+    store.identify('x',subject,'guest'+subject.slice(-3),u.id);
+    assert.equal((await join(h,current,u)).status,200);
+  }
+  // Existing published campaign with a historical claim and no upgrade marker.
+  store.run("DELETE FROM audit WHERE subject=? AND operation='herd.post-policy'",current.id);
+  store.run("INSERT INTO entries(id,campaign_id,user_id,action_id,period,status,points,evidence,proof,created_at,updated_at) VALUES(?,?,?,'reply','once','approved',1,'','{}',?,?)",'old',current.id,other.id,Date.now()-4000,Date.now()-4000);
+  const before=store.one("SELECT * FROM entries WHERE id='old'");
+  const reopen=()=>{store=h.ledger.store=new CampaignStore(store.sql,store.transaction);};
+  reopen();
+  const live=(await h.request('/campaigns/herd')).value;
+  assert.equal(live.status,'live');assert.equal(live.revision,current.revision);assert.equal(live.commitment,current.commitment);
+  assert.match(live.rules,/#bullenciaga/);assert.match(live.rules,/#giveaway/);
+  assert.equal(live.actions[0].instructions,'Reply with #bullenciaga.');
+  assert.ok(live.postPolicy.changedAt>0);
+  assert.ok((await h.request('/admin/campaigns/'+current.id,{admin:true})).value.rules.includes('#giveaway'));
+  reopen();
+  assert.equal((await h.request('/campaigns/herd')).value.postPolicy.changedAt,live.postPolicy.changedAt);
+  assert.equal(store.one("SELECT count(*) n FROM audit WHERE subject=? AND operation='herd.post-policy'",current.id).n,1);
+  assert.equal((await claim(h,current,other,'reply','')).value.duplicate,true);
+  assert.deepEqual(store.one("SELECT * FROM entries WHERE id='old'"),before);
+  const oldFetch=globalThis.fetch;
+  let author='2118971614633037824',text='Ferdinand #bullenciaga',ts=live.postPolicy.changedAt+100;
+  const send=(u,testOnly)=>h.request('/campaigns/herd/actions/reply/claim',{cookie:u.cookie,method:'POST',data:{testOnly,evidence:'https://x.com/i/status/302'}});
+  globalThis.fetch=async()=>Response.json({data:{id:'302',text,author_id:author,created_at:new Date(ts).toISOString(),referenced_tweets:[{type:'replied_to',id:'987654321'}]}});
+  try{
+    assert.equal((await send(late,true)).status,403);
+    for(let i=0;i<2;i++)assert.deepEqual((await send(tester,true)).value,{testOnly:true,verified:true});
+    assert.equal(store.stats(current.id,tester.id).points,0);
+    text='#bullenciaga';assert.equal((await send(tester,true)).value.error,'POST_TEXT_REQUIRED');
+    author='456';text='Old tag #giveaway';assert.equal((await send(late,false)).value.error,'POST_TEXT_REQUIRED');
+    assert.equal(store.stats(current.id).points,1);
+    ts=live.postPolicy.changedAt-3000;
+    assert.equal((await send(late,false)).value.points,1);
+    assert.equal(store.stats(current.id).points,2);
+  }finally{globalThis.fetch=oldFetch;}
+});

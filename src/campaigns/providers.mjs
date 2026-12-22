@@ -117,16 +117,35 @@ function matchesContribution(post,action,identity,campaign,now) {
     (action.frequency!=='daily'||periodFor(action,campaign,created)===periodFor(action,campaign,now));
 }
 
+// Only use X's response, never text or timestamps supplied by the claimant.
+// A tag inside a link, a whole tag cloud and a list of mentions are not prose.
+export function herdContribution(post,changedAt){
+  const source=post.note_tweet?.text??post.text;
+  if(typeof source!=='string')return false;
+  const text=source.replace(/(?:https?:\/\/|www\.)[^\s]+/giu,' ')
+    .replace(/(?:^|\s)[\p{L}\d-]+(?:\.[\p{L}\d-]+)*\.[a-z]{2,}(?:\/\S*)?(?=\s|$)/giu,' ');
+  const brand=/(?:^|[^\p{L}\p{N}\p{M}_#@])#bullenciaga(?![\p{L}\p{N}\p{M}_])/iu;
+  const legacy=/(?:^|[^\p{L}\p{N}\p{M}_#@])#giveaway(?![\p{L}\p{N}\p{M}_])/iu;
+  if(!brand.test(text)&&!(Date.parse(post.created_at)<changedAt&&legacy.test(text)))return false;
+  const words=text.normalize('NFKC').replace(/\p{Cf}/gu,'')
+    .replace(/[#@$][\p{L}\p{M}\p{N}_]+/gu,' ');
+  return /\p{L}/u.test(words);
+}
+
 async function contribution(action,identity,token,evidence,campaign,now,fetcher){
   const what=action.type==='x_reply'?'reply':'quote';
   const headers={Authorization:'Bearer '+token};
-  const fields='author_id,referenced_tweets,created_at';
+  const herd=campaign.slug==='herd';
+  const fields='author_id,referenced_tweets,created_at'+(herd?',text':'');
+  const validText=post=>!herd||herdContribution(post,campaign.tagChangedAt||0);
+  const explain=()=>fail('POST_TEXT_REQUIRED',`Your ${what} needs #bullenciaga and your own words. Tags, mentions and links alone don’t count. No points were added.`,409);
   const pasted=String(evidence||'').trim();
   if(pasted){
     const id=postID(pasted);
     if(!id)fail('POST_URL_REQUIRED',`Paste the X link to your own ${what}.`);
     const result=await providerJSON(`https://api.x.com/2/tweets/${id}?tweet.fields=${fields}`,{headers},fetcher);
     if(result.errors?.length||result.data?.id!==id||!matchesContribution(result.data,action,identity,campaign,now))return null;
+    if(!validText(result.data))explain();
     return id;
   }
   // One bounded, author-filtered request, only when this entrant presses Verify.
@@ -146,8 +165,10 @@ async function contribution(action,identity,token,evidence,campaign,now,fetcher)
     fail('POST_URL_REQUIRED',`X search is unavailable. Paste your ${what} link below to verify it directly.`,409);
   }
   if(!result.errors?.length&&Array.isArray(result.data)){
-    const match=result.data.find(p=>matchesContribution(p,action,identity,campaign,now));
+    const candidates=result.data.filter(p=>matchesContribution(p,action,identity,campaign,now));
+    const match=candidates.find(validText);
     if(match)return match.id;
+    if(candidates.length)explain();
   }
   fail('POST_URL_REQUIRED',`We couldn’t find your ${what} yet. Paste its link below or try again in a moment.`,409);
 }

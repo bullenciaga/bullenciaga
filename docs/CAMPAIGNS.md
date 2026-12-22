@@ -287,11 +287,24 @@ available under the other sign-in options. Sign-in never enrolls an entrant.
 The user chooses how to be contacted, accepts the rules and joins separately.
 Returning participants should use the same sign-in as before.
 
-The reply composer asks for a bull name. The campaign includes #giveaway in
-the outgoing reply or quote and avoids sending a tag-only draft. Entrants can
-still edit text on X or verify a post created elsewhere. The verifier checks
-authorship, the original reference and time. It does not evaluate wording
-or enforce a hashtag. Existing claims and their point values are unchanged.
+The HERD reply and quote composers include #bullenciaga. Both recent search
+and a pasted post link must return text from the connected author with the
+correct direct reference and timestamp. The service requires the standalone
+tag, case insensitive, plus written text beyond links, mentions, numbers and
+tags. For the existing giveaway a one-time event marks the change. Earlier
+posts may use #giveaway with text. Approved claims remain intact. This check
+does not determine originality or whether the writing answers the question.
+
+Open **Qualified** in the owner studio for a private list of people, entry
+totals and a CSV. The totals use the same eligibility query as the draw.
+A verified X username is shown when present. Otherwise the studio uses a
+short entrant ID. Winner contact details are separate.
+
+Only the numeric House X identity is a test account in HERD. It can run
+repeat X checks without saving claims. Its existing entries stay in review
+history marked test-only. Test activity cannot inflate public totals, start
+the threshold clock, create referral rewards or enter the draw. Other
+campaigns and unrelated accounts are unaffected.
 
 The owner studio offers a caption and link. Post the text with its URL and no
 separate media attachment. Paste the original House post URL into Link the

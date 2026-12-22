@@ -36,6 +36,12 @@ try{
   r=await post('/campaigns/'+c.slug+'/actions/free/claim',{},session);assert.equal((await r.json()).duplicate,true);
   const view=await (await mf.dispatchFetch('https://campaigns.test/campaigns/api/campaigns/'+c.slug)).json();
   assert.equal(view.window.minimum,25);assert.equal(view.window.qualified,1);assert.equal(view.window.phase,'scheduled');
+  const listURL='https://campaigns.test/campaigns/api/admin/campaigns/'+c.id+'/qualified';
+  assert.equal((await mf.dispatchFetch(listURL)).status,401);
+  const roster=await mf.dispatchFetch(listURL,{headers:{Authorization:'Bearer '+ownerKey}});
+  assert.equal(roster.status,200);
+  const names=await roster.json();assert.equal(names.total,1);assert.equal(names.people.length,1);
+  assert.equal(names.people[0].points,1);assert.equal(names.people[0].handle,null);
   const deny=await mf.dispatchFetch('https://campaigns.test/campaigns/api/admin/campaigns/'+c.id+'/status',{method:'POST',headers:{Origin:'https://campaigns.test',Authorization:'Bearer '+ownerKey,'Content-Type':'application/json'},body:JSON.stringify({status:'closed',revision:2})});
   assert.equal(deny.status,409);
   console.log('workerd: durable SQLite schema, service authentication, creation, publication, wallet sign-in, consent, claims and duplicate prevention passed');

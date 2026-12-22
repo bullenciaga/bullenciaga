@@ -27,12 +27,12 @@ try{
   for(const id of [349,759,445]){
     await page.locator('[data-picks] label').filter({hasText:'#'+id}).click();
     const text=await page.locator('[data-caption]').inputValue();
-    assert.ok(text.includes('#'+id)&&text.includes('#giveaway'));
+    assert.ok(text.includes('#'+id)&&text.includes('#bullenciaga'));
   }
-  await page.locator('[data-caption]').fill('My own words #giveaway');
+  await page.locator('[data-caption]').fill('My own words #bullenciaga');
   assert.equal(await page.locator('#tried').textContent(),'0 / 30 points');
   for(const id of [349,445])await page.locator('[data-picks] label').filter({hasText:'#'+id}).click();
-  assert.equal(await page.locator('[data-caption]').inputValue(),'My own words #giveaway');
+  assert.equal(await page.locator('[data-caption]').inputValue(),'My own words #bullenciaga');
   await capture('quote-mobile');
   await page.locator('#reset-demo').click();
   assert.equal(await page.locator('[data-picks] input:checked').count(),0);
