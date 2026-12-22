@@ -103,6 +103,10 @@ button.quiet:focus-visible,.text-link:focus-visible{outline-offset:1px}
 .editor-action-top{margin:0;gap:12px}
 .editor-action-top>div{flex-shrink:0;display:flex;align-items:center;gap:8px}
 .editor-action-top>div button{font-size:12px;padding:5px}
+.editor-action-top{scroll-margin-block:12px 110px}
+.editor-action-top>div :is(.move-up,.move-down){min-width:32px;font-size:16px}
+.editor-action-top>div :is(.move-up,.move-down):enabled:hover{background:var(--hover)}
+.editor-action-top>div :is(.move-up,.move-down):disabled{opacity:.25}
 .editor-action-top .action-toggle{display:flex;flex-direction:column;align-items:flex-start;gap:4px;flex:1;min-width:0;text-align:left;padding:4px 0;color:var(--ink)}
 .action-toggle strong{font-size:14px;overflow-wrap:anywhere}
 .action-toggle strong:before{content:'＋';color:var(--muted);margin-right:7px}
@@ -188,7 +192,7 @@ button.quiet:focus-visible,.text-link:focus-visible{outline-offset:1px}
   .pass-intro .pass-kicker{margin:0 0 11px;font-size:11px}
   .pass-intro .pass-date{font-size:13px}
 }
-@media(max-width:760px){.editor-action-top>div button{min-width:40px;min-height:40px}.editor-action-top .action-toggle{width:100%}}
+@media(max-width:760px){.editor-action-top{scroll-margin-bottom:150px}.editor-action-top>div button,.editor-action-top>div :is(.move-up,.move-down){min-width:44px;min-height:44px}.editor-action-top .action-toggle{width:100%}}
 .post-bonus{background:var(--white);border:1px solid var(--line);border-radius:0;margin-bottom:20px}
 .post-bonus summary{padding:18px 20px;cursor:pointer;font-size:16px}
 .post-bonus summary span{font-size:13px;color:var(--muted);margin-left:10px}
