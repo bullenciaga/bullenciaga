@@ -47,7 +47,9 @@ if(process.env.CAMPAIGN_TEST_SOCIAL==='1'){
     if(data.op==='verify')return Response.json({...status,verified:data.code==='345.'+'f'.repeat(24),subject:'345'});
     return Response.json(status);
   };
-  globalThis.fetch=async url=>{
+  const previousFetch=globalThis.fetch;
+  globalThis.fetch=async (url,options)=>{
+    if(process.env.CAMPAIGN_TEST_EMAIL==='1'&&String(url).startsWith('https://abcdefghijklmnopqrst.supabase.co/auth/v1/'))return previousFetch(url,options);
     if(String(url)==='https://api.x.com/2/users/by/username/bullenciagahq')return Response.json({data:{id:'2118971614633037824',username:'bullenciagahq'}});
     if(String(url).startsWith('https://api.x.com/2/tweets/987654321?'))return Response.json({data:{id:'987654321',author_id:'2118971614633037824',created_at:new Date(Date.now()-120000).toISOString()}});
     throw Error('Remote access disabled.');

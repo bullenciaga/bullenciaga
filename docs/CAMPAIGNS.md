@@ -166,7 +166,7 @@ API/manual action or confirmed newsletter opt-in; visits, free entries and fixed
 Loss of qualification or disqualification revokes the derived reward.
 
 The studio has approve/reject/revoke, an explicit exclusion reason, recorded
-activity and paginated CSV export with formula escaping. Contact is optional,
+activity and paginated CSV export with formula escaping. For campaigns without the verified-contact setting, contact is optional,
 collected for prize administration only. Owner exports include connected account
 identifiers, but never access tokens. No promotional mailing is performed.
 
@@ -302,3 +302,13 @@ To regenerate the preview, run node scripts/campaigns/herd-card.mjs with
 Playwright available. The card uses the three existing collection images and
 the House webfont. The participant view reuses the homepage X, Discord and
 YouTube marks, Telegram's official t_logo.svg and the on display. framing mark.
+
+## 1.6 · Entry minimum and winner contact
+
+The minimum is optional and locked when the campaign is published. With a nonzero minimum, count distinct eligible campaign accounts with at least one approved, positive entry. Multiple identities on one account, repeat actions, pending or rejected claims and excluded accounts do not add people. This counts accounts. Reviewers must still examine suspected duplicate people before freezing the draw.
+
+The scheduled deadline remains in endsAt. The API window includes the phase, server clock, qualified count, minimum, time the minimum was reached and effective cutoff. If the threshold is met before the scheduled deadline, close at that deadline. Otherwise stay open past the scheduled time. The transaction that crosses the threshold during extended entry records the start of the final 24 hours. Further entries do not move it. Dates use UTC milliseconds, including across daylight-saving changes. The server evaluates the deadline on each request and checks again when committing entries, even if nobody has the page open. A pause does not stop time.
+
+A revocation or exclusion that takes the count below the minimum before freezing clears the threshold time. If the original deadline has passed, entry reopens until the minimum qualifies again and a fresh 24 hours elapse. Additional actions and provider claims honor the effective window. Early manual closure cannot bypass the gate. The organizer still resolves any pending reviews and initiates the final draw. No automatic draw or transfer occurs.
+
+When verified contact is enabled, entrants choose a linked X account or email confirmed with the existing sign-in flow. The encrypted email offer expires after one hour if unused. No wallet address is collected at entry. The chosen contact is encrypted separately from entry records and intentionally omitted from the public proof and ordinary entry export. Only an authenticated owner can load the drawn winners' contacts from Draw & proof. The operator contacts winners privately through their selected channel and requests only the public receiving address after confirming control. The system never sends outreach automatically.

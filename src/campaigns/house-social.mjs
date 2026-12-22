@@ -1,4 +1,4 @@
-import {fail, validateCampaign, randomToken, string} from './model.mjs';
+import {cutoffFor, fail, validateCampaign, randomToken, string} from './model.mjs';
 import {providerJSON} from './providers.mjs';
 
 export const HOUSE_X = '2118971614633037824';
@@ -63,7 +63,7 @@ export async function checkBot(store,env,c,a,user,data,now) {
 // Existing prize order, point values, deadlines, rules and claims never change here.
 export async function addPost(store,env,c,data,now,fetcher=fetch){
   const guard=(current,at)=>{
-    if(!current.commitment||current.snapshot||!['live','paused'].includes(current.status)||Date.parse(current.doc.endsAt)<=at)
+    if(!current.commitment||current.snapshot||!['live','paused'].includes(current.status)||cutoffFor(current)<=at)
       fail('NOT_EDITABLE','Only an unexpired published campaign can accept a new post.',409);
     if(data.revision!==current.revision)fail('EDIT_CONFLICT','Reload the updated campaign before adding a post.',409);
   };

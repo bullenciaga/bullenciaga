@@ -1,5 +1,5 @@
 // Campaign rules and draw math are shared by the service and executable tests.
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 export const ACTIONS = {
   ondisplay: { label: 'Verify an on display. account', provider: 'email', modes: ['account'] },
   free: { label: 'Free entry', provider: null, modes: ['automatic'] },
@@ -115,13 +115,35 @@ export function validateCampaign(input) {
     return { id, type: a.type, mode: a.mode, label: string(a.label || ACTIONS[a.type].label, 140, 'action title'), instructions: string(a.instructions || '', 1200, 'instructions', false), points: integer(a.points, 1, 1000, 'Points'), frequency, target, targetId, ...extra };
   });
   const referral = input.referral || {};
-  return { slug, title: string(input.title, 120, 'title'), description: string(input.description || '', 3000, 'description', false), cover: safeURL(input.cover || '/assets/house-record/007-seated-1280.webp', { image: true }), startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString(), timeZone, prizes: normalizedPrizes, actions, rules: string(input.rules || '', 12000, 'rules', false), eligibility: string(input.eligibility || '', 1500, 'eligibility', false), privacy: string(input.privacy || '', 4000, 'privacy notice', false), allowRepeatWinners: input.allowRepeatWinners === true, referral: { enabled: referral.enabled === true, points: integer(referral.points ?? 5, 1, 1000, 'Referral points'), cap: integer(referral.cap ?? 20, 1, 1000, 'Referral cap') } };
+  const minimum=integer(input.minimumEntrants??0,0,100000,'Minimum entrants');
+  if(minimum && !input.allowRepeatWinners && minimum<normalizedPrizes.reduce((n,p)=>n+p.quantity,0))
+    fail('INVALID_MINIMUM','Set the minimum at least as high as the number of individual winners.');
+  return { ...(minimum?{minimumEntrants:minimum}:{}), ...(input.winnerContact===true?{winnerContact:true}:{}), slug, title: string(input.title, 120, 'title'), description: string(input.description || '', 3000, 'description', false), cover: safeURL(input.cover || '/assets/house-record/007-seated-1280.webp', { image: true }), startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString(), timeZone, prizes: normalizedPrizes, actions, rules: string(input.rules || '', 12000, 'rules', false), eligibility: string(input.eligibility || '', 1500, 'eligibility', false), privacy: string(input.privacy || '', 4000, 'privacy notice', false), allowRepeatWinners: input.allowRepeatWinners === true, referral: { enabled: referral.enabled === true, points: integer(referral.points ?? 5, 1, 1000, 'Referral points'), cap: integer(referral.cap ?? 20, 1, 1000, 'Referral cap') } };
 }
 export function normalizeAnswer(value){return value.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();}
 export function instagramShortcode(value){try{const u=new URL(value);return ['instagram.com','www.instagram.com'].includes(u.hostname)?u.pathname.match(/^\/(?:p|reel)\/([\w-]+)\/?$/)?.[1]||null:null;}catch{return null;}}
+// The qualification clock is pinned by the write that crosses the threshold.
+export function campaignWindow(c, qualified, reachedAt, now=Date.now()){
+  const minimum=c.doc.minimumEntrants;
+  const scheduled=Date.parse(c.doc.endsAt);
+  const met=qualified>=minimum && reachedAt!=null;
+  const late=met&&reachedAt>=scheduled;
+  const cutoff=late?reachedAt+86400000:scheduled;
+  const phase=c.status==='draft'?'draft':now<Date.parse(c.doc.startsAt)?'upcoming':
+    now<scheduled?'scheduled':!met?'extended':now>=cutoff?'closed':'final';
+  return {minimum,qualified,phase,closesAt:phase==='extended'?null:new Date(cutoff).toISOString(),
+    reachedAt:met?new Date(reachedAt).toISOString():null,serverNow:now};
+}
+export function cutoffFor(c){
+  if(!c.window)return Date.parse(c.doc.endsAt);
+  return c.window.closesAt===null?Infinity:Date.parse(c.window.closesAt);
+}
+export function verificationTerms(c){
+  return c.window?{...c.doc,endsAt:c.window.closesAt}:c.doc;
+}
 export function canEnter(c, now = Date.now()) {
   if (c.status !== 'live') fail('CAMPAIGN_NOT_OPEN', c.status === 'paused' ? 'This campaign is paused.' : 'This campaign is not accepting entries.', 409);
-  if (now < Date.parse(c.doc.startsAt) || now >= Date.parse(c.doc.endsAt)) fail('CAMPAIGN_NOT_OPEN', 'This campaign is outside its entry window.', 409);
+  if (now < Date.parse(c.doc.startsAt) || now >= cutoffFor(c)) fail('CAMPAIGN_NOT_OPEN', 'This campaign is outside its entry window.', 409);
 }
 export function periodFor(action, doc, now) {
   if (action.frequency === 'once') return 'once';

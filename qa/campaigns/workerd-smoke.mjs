@@ -25,7 +25,7 @@ try{
     assert.equal(response.status,200,await response.clone().text());assert.equal((await response.json()).ok,true);
   }
   let r=await mf.dispatchFetch('https://campaigns.test/campaigns/api/health');assert.equal(r.status,200);assert.equal((await r.json()).storage,'durable');
-  r=await mf.dispatchFetch('https://campaigns.test/campaigns/api/admin/campaigns',{method:'POST',headers:{Origin:'https://campaigns.test',Authorization:'Bearer '+ownerKey,'Content-Type':'application/json'},body:JSON.stringify(campaign())});assert.equal(r.status,201,await r.clone().text());const c=await r.json();
+  r=await mf.dispatchFetch('https://campaigns.test/campaigns/api/admin/campaigns',{method:'POST',headers:{Origin:'https://campaigns.test',Authorization:'Bearer '+ownerKey,'Content-Type':'application/json'},body:JSON.stringify(campaign({minimumEntrants:25}))});assert.equal(r.status,201,await r.clone().text());const c=await r.json();
   r=await mf.dispatchFetch('https://campaigns.test/campaigns/api/admin/campaigns/'+c.id+'/status',{method:'POST',headers:{Origin:'https://campaigns.test',Authorization:'Bearer '+ownerKey,'Content-Type':'application/json'},body:JSON.stringify({status:'live',revision:1})});assert.equal(r.status,200,await r.clone().text());
   r=await mf.dispatchFetch('https://campaigns.test/campaigns/api/campaigns');assert.equal((await r.json()).campaigns.length,1);
   const wallet=testWallet(),post=async(path,data,cookie='')=>mf.dispatchFetch('https://campaigns.test/campaigns/api'+path,{method:'POST',headers:{Origin:'https://campaigns.test','Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(data)});
@@ -34,5 +34,9 @@ try{
   r=await post('/campaigns/'+c.slug+'/join',{accepted:true,revision:2,contact:'local fixture only'},session);assert.equal(r.status,200,await r.clone().text());
   r=await post('/campaigns/'+c.slug+'/actions/free/claim',{},session);assert.equal(r.status,200,await r.clone().text());assert.equal((await r.json()).points,1);
   r=await post('/campaigns/'+c.slug+'/actions/free/claim',{},session);assert.equal((await r.json()).duplicate,true);
+  const view=await (await mf.dispatchFetch('https://campaigns.test/campaigns/api/campaigns/'+c.slug)).json();
+  assert.equal(view.window.minimum,25);assert.equal(view.window.qualified,1);assert.equal(view.window.phase,'scheduled');
+  const deny=await mf.dispatchFetch('https://campaigns.test/campaigns/api/admin/campaigns/'+c.id+'/status',{method:'POST',headers:{Origin:'https://campaigns.test',Authorization:'Bearer '+ownerKey,'Content-Type':'application/json'},body:JSON.stringify({status:'closed',revision:2})});
+  assert.equal(deny.status,409);
   console.log('workerd: durable SQLite schema, service authentication, creation, publication, wallet sign-in, consent, claims and duplicate prevention passed');
 }finally{await mf.dispose();await fs.rm(dir,{recursive:true,force:true});}
