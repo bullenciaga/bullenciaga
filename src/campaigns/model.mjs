@@ -1,5 +1,5 @@
 // Campaign rules and draw math are shared by the service and executable tests.
-export const VERSION = '1.6.0';
+export const VERSION = '1.7.0';
 export const ACTIONS = {
   ondisplay: { label: 'Verify an on display. account', provider: 'email', modes: ['account'] },
   free: { label: 'Free entry', provider: null, modes: ['automatic'] },
@@ -7,7 +7,7 @@ export const ACTIONS = {
   x_follow: { label: 'Follow on X', provider: 'x', modes: ['api', 'review'] },
   x_repost: { label: 'Repost on X', provider: 'x', modes: ['api', 'review', 'launch'] },
   x_like: { label: 'Like on X', provider: 'x', modes: ['api', 'review', 'launch'] },
-  x_reply: { label: 'Reply on X', provider: 'x', modes: ['api', 'review'] },
+  x_reply: { label: 'Reply on X', provider: 'x', modes: ['api', 'review', 'launch'] },
   x_quote: { label: 'Quote a post on X', provider: 'x', modes: ['api', 'review', 'launch'] },
   discord_join: { label: 'Join a Discord server', provider: 'discord', modes: ['api', 'review'] },
   instagram_follow: { label: 'Follow on Instagram', provider: null, modes: ['review'] },

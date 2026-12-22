@@ -50,6 +50,14 @@ if(process.env.CAMPAIGN_TEST_SOCIAL==='1'){
   const previousFetch=globalThis.fetch;
   globalThis.fetch=async (url,options)=>{
     if(process.env.CAMPAIGN_TEST_EMAIL==='1'&&String(url).startsWith('https://abcdefghijklmnopqrst.supabase.co/auth/v1/'))return previousFetch(url,options);
+    if(String(url)==='https://api.x.com/2/oauth2/token')return Response.json({access_token:'fixture-only'});
+    if(String(url)==='https://api.x.com/2/users/me')return Response.json({data:{id:'333',username:'test'}});
+    const post=(id,type)=>({id,author_id:'333',created_at:new Date().toISOString(),referenced_tweets:[{id:'987654321',type}]});
+    if(String(url).startsWith('https://api.x.com/2/tweets/search/recent?')){
+      const q=new URL(url).searchParams.get('query');
+      return Response.json({data:q==='from:test quotes_of_tweet_id:987654321 -is:retweet'?[post('10444','quoted')]:[]});
+    }
+    if(String(url).startsWith('https://api.x.com/2/tweets/10445?'))return Response.json({data:post('10445','replied_to')});
     if(String(url)==='https://api.x.com/2/users/by/username/bullenciagahq')return Response.json({data:{id:'2118971614633037824',username:'bullenciagahq'}});
     if(String(url).startsWith('https://api.x.com/2/tweets/987654321?'))return Response.json({data:{id:'987654321',author_id:'2118971614633037824',created_at:new Date(Date.now()-120000).toISOString()}});
     throw Error('Remote access disabled.');

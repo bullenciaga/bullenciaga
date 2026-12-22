@@ -10,8 +10,8 @@ export async function checkHouseX(env,fetcher=fetch){
 }
 const activity = {
   x_repost:['Repost on X','Repost the linked House post, then return to check it.'],
-  x_quote:['Quote on X','Quote the linked post with an original comment, then paste the link to your quote.'],
-  x_reply:['Reply on X','Reply to the linked post, then paste the link to your reply.'],
+  x_quote:['Quote on X','Quote the linked post with an original comment, then return to verify your quote.'],
+  x_reply:['Reply on X','Reply directly to the original post, then return to verify your reply.'],
   x_like:['Like on X','Like the linked post. Connect X to verify your like.']
 };
 

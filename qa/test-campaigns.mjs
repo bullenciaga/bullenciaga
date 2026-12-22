@@ -304,7 +304,48 @@ local('existing X, Discord and Telegram members earn once per action regardless 
   }finally{globalThis.fetch=old;}
 });
 
-const launchSteps=['x_like','x_repost','x_quote'].map((type,i)=>({id:type,type,mode:'launch',points:[2,3,5][i],frequency:'once'}));
+test('X search and pasted URLs require the same author, exact reference and time, including extended entry',async()=>{
+  const now=Date.now(),identity={provider:'x',subject:'9',label:'@guest_1'};
+  const terms={...campaign(),startsAt:new Date(now-3000).toISOString(),endsAt:null};
+  for(const [type,reference,operator] of [['x_reply','replied_to','in_reply_to_tweet_id'],['x_quote','quoted','quotes_of_tweet_id']]){
+    const a={type,targetId:'100',frequency:'once',launchAt:new Date(now-60000).toISOString()};
+    const post={id:'200',author_id:'9',created_at:new Date(now-5000).toISOString(),referenced_tweets:[{id:'100',type:reference}]};
+    const run=(evidence,fetcher,doc=terms)=>verifyAction(a,identity,'test',evidence,doc,now,fetcher);
+    const url='https://mobile.twitter.com/guest_1/status/200?s=20';
+    let calls=0;
+    const auto=await run('',async request=>{
+      calls++;const u=new URL(request);
+      assert.equal(u.pathname,'/2/tweets/search/recent');assert.equal(u.searchParams.get('max_results'),'10');
+      assert.equal(u.searchParams.get('query'),'from:guest_1 '+operator+':100 -is:retweet');
+      return Response.json({data:[{...post,author_id:'8'},post]});
+    });
+    assert.equal(calls,1);assert.equal(auto.key,'x:200');assert.equal(auto.verified,true);
+    const direct=await run(url,async request=>{
+      assert.equal(new URL(request).pathname,'/2/tweets/200');return Response.json({data:post});
+    });
+    assert.equal(direct.key,auto.key);
+    for(const override of [{id:'100'},{author_id:'3'},{referenced_tweets:[]},{referenced_tweets:[{type:reference,id:'101'}]},
+      {referenced_tweets:[{type:reference==='quoted'?'replied_to':'quoted',id:'100'}]},
+      {referenced_tweets:[...post.referenced_tweets,{type:'retweeted',id:'100'}]},
+      {created_at:new Date(now-70000).toISOString()},{created_at:new Date(now+80000).toISOString()}]){
+      const other={...post,...override};
+      await assert.rejects(run('',async()=>Response.json({data:[other]})),e=>e.code==='POST_URL_REQUIRED');
+      assert.equal((await run(url,async()=>Response.json({data:other}))).verified,false);
+    }
+    const closed={...terms,endsAt:post.created_at};
+    assert.equal((await run(url,async()=>Response.json({data:post}),closed)).verified,false);
+    for(const response of [Response.json({data:[]}),Response.json({data:[post],errors:[{}]}),new Response('',{status:403}),new Response('',{status:429})])
+      await assert.rejects(run('',async()=>response),e=>e.code==='POST_URL_REQUIRED');
+    await assert.rejects(run('',async()=>new Response('',{status:401})),e=>e.code==='RECONNECT');
+    for(const bad of ['https://x.com.evil.test/a/status/200','https://x.com@evil.test/a/status/200','https://x.com/home','http://x.com/a/status/200']){
+      let sent=false;
+      await assert.rejects(run(bad,async()=>{sent=true;}),e=>e.code==='POST_URL_REQUIRED');
+      assert.equal(sent,false);
+    }
+  }
+});
+
+const launchSteps=['x_like','x_repost','x_quote','x_reply'].map((type,i)=>({id:type,type,mode:'launch',points:[2,3,5,1][i],frequency:'once'}));
 const launchURL='https://x.com/BullenciagaHQ/status/987654321?ref=mobile';
 function simulatePost(t){
   const created=new Date(Date.now()-120000).toISOString();
@@ -314,12 +355,13 @@ function simulatePost(t){
     if(url.includes('/tweets/987654321?'))return Response.json({data:{id:'987654321',created_at:created,author_id:t.author||'2118971614633037824'}});
     if(url.includes('/tweets/987654321/retweeted_by'))return Response.json({data:[{id:'333'}]});
     if(url.includes('/users/333/liked_tweets'))return Response.json({data:[{id:'987654321'}]});
+    if(url.includes('/tweets/search/recent?'))return Response.json({data:[{id:'445',author_id:'333',created_at:new Date(Date.parse(created)+10000).toISOString(),referenced_tweets:[{type:'replied_to',id:'987654321'}]}]});
     if(url.includes('/tweets/444?'))return Response.json({data:{id:'444',author_id:'333',created_at:new Date(Date.parse(created)+10000).toISOString(),referenced_tweets:[{type:'quoted',id:'987654321'}]}});
     throw Error('Unexpected request');
   };
   return ()=>{globalThis.fetch=old;};
 }
-local('one verified URL activates three jobs on publication, protects the draft on error and counts early quotes once',async h=>{
+local('one verified URL activates four actions on publication, protects the draft and counts early quotes and replies once',async h=>{
   xReady(h);
   const x={author:'100'};const restore=simulatePost(x);
   try{
@@ -336,18 +378,22 @@ local('one verified URL activates three jobs on publication, protects the draft 
     assert.equal(result.status,200);const published=result.value;
     assert.ok(Date.parse(published.startsAt)<=Date.now());
     assert.equal(Date.parse(published.endsAt)-Date.parse(published.startsAt),14*86400000);
-    assert.equal(published.actions.filter(a=>a.mode==='api'&&a.targetId==='987654321').length,3);
+    assert.equal(published.actions.filter(a=>a.mode==='api'&&a.targetId==='987654321').length,4);
     const u=await h.user();
     h.ledger.store.identify('x','333','test',u.id);
     const tokens=await seal({application:h.env.CAMPAIGNS_X_CLIENT_ID,access:'fixture-only',expiresAt:Date.now()+3600000},h.env,'x:333:'+u.id);
     h.ledger.store.run("UPDATE identities SET tokens=? WHERE provider='x' AND user_id=?",tokens,u.id);
     await join(h,published,u);
     for(const a of launchSteps){
-      const send=()=>claim(h,published,u,a.id,'https://x.com/guest/status/444');
+      const send=()=>claim(h,published,u,a.id,a.type==='x_quote'?'https://x.com/guest/status/444?s=20':'');
       const first=await send();assert.equal(first.value.points,a.points,JSON.stringify(first.value));
       assert.equal((await send()).value.duplicate,true);
     }
-    assert.equal(h.ledger.store.stats(draft.id,u.id).points,10);
+    assert.equal(h.ledger.store.stats(draft.id,u.id).points,11);
+    for(const [action,post] of [['x_quote','444'],['x_reply','445']]){
+      const row=h.ledger.store.one('SELECT evidence,proof_key FROM entries WHERE campaign_id=? AND action_id=?',draft.id,action);
+      assert.equal(row.evidence,'https://x.com/i/status/'+post);assert.equal(row.proof_key,'x:'+post);
+    }
     const edit=await h.request('/admin/campaigns/'+draft.id,{admin:true,method:'PUT',data:{...published,description:'New introduction'}});
     assert.equal(edit.status,200,JSON.stringify(edit.value));
   }finally{restore();}
@@ -363,7 +409,7 @@ local('unbound post steps cannot be claimed, then one attachment preserves other
     assert.equal((await attach(c.revision,false)).status,401);
     const r=await attach(c.revision);assert.equal(r.status,200);
     assert.equal(r.value.commitment,c.commitment);assert.equal(r.value.stats.points,1);
-    assert.equal(r.value.actions.filter(a=>a.targetId==='987654321').length,3);
+    assert.equal(r.value.actions.filter(a=>a.targetId==='987654321').length,4);
     assert.equal((await attach(c.revision)).value.error,'EDIT_CONFLICT');
     assert.equal((await attach(r.value.revision)).value.error,'ALREADY_LINKED');
   }finally{restore();}

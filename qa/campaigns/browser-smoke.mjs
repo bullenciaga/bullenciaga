@@ -19,7 +19,25 @@ try{
   await page.keyboard.press('Escape');await page.locator('.prize-inspector').waitFor({state:'detached'});await capture('campaign-desktop');
   await page.setViewportSize({width:390,height:844});await capture('campaign-mobile');const writes=[];
   page.on('request',req=>{if(req.method()!=='GET'&&new URL(page.url()).pathname==='/campaigns/preview')writes.push(req.url());});
-  for(const id of ['x_like','x_repost','x_quote','x_follow','ondisplay','telegram','discord_join','youtube','visit','question']){
+  const shared=new URL(await page.locator('[data-intent=share]').getAttribute('href'));
+  assert.equal(shared.origin+shared.pathname,'https://x.com/intent/tweet');
+  assert.equal(shared.searchParams.get('url'),'https://bullenciaga.com/campaigns/herd');
+  assert.equal(await page.locator('[data-expand=question],[data-intent=x_quote],[data-intent=x_reply]').count(),0);
+  await page.locator('[data-expand=x_quote]').click();
+  for(const id of [349,759,445]){
+    await page.locator('[data-picks] label').filter({hasText:'#'+id}).click();
+    const text=await page.locator('[data-caption]').inputValue();
+    assert.ok(text.includes('#'+id)&&text.includes('#giveaway'));
+  }
+  await page.locator('[data-caption]').fill('My own words #giveaway');
+  assert.equal(await page.locator('#tried').textContent(),'0 / 30 points');
+  for(const id of [349,445])await page.locator('[data-picks] label').filter({hasText:'#'+id}).click();
+  assert.equal(await page.locator('[data-caption]').inputValue(),'My own words #giveaway');
+  await capture('quote-mobile');
+  await page.locator('#reset-demo').click();
+  assert.equal(await page.locator('[data-picks] input:checked').count(),0);
+  assert.equal(await page.locator('[data-caption]').inputValue(),'');
+  for(const id of ['x_like','x_repost','x_quote','x_reply','x_follow','ondisplay','telegram','discord_join','youtube','visit']){
     await page.locator('[data-expand="'+id+'"]').click();await page.locator('[data-try="'+id+'"]').click();
   }
   assert.equal(await page.locator('#tried').textContent(),'30 / 30 points');

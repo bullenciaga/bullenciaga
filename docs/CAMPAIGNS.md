@@ -15,7 +15,7 @@ For a published or paused campaign before its deadline, open **Campaign builder 
 
 For a House group membership step, select **Join Telegram → BULLENBOT · automatic**. The private bot link expires in ten minutes. Start the bot, copy its campaign code and paste it back in the same browser. Only the bot service checks membership and only after a valid code. It never needs a Telegram login code. The studio Connections tab tests group admin access without sending messages. Direct Telegram OAuth remains available for separately configured groups.
 
-X uses read-only user authorization. If your account predates the app switch, reconnect X once. The owner can test app-only access under Connections. Entrants must supply a link to their quote or reply. The service verifies the author, reference type, original post, ID and time. Unsupported or incomplete reads fail without awarding points.
+X uses read-only user authorization. If your account predates the app switch, reconnect X once. The owner can test app-only access under Connections. Entrants can verify a quote or reply directly or paste their post link. The service verifies the author, reference type, original post, ID and time. Unsupported or incomplete reads fail without awarding points.
 
 ## Campaign studio 1.3
 
@@ -286,15 +286,27 @@ separate media attachment. Paste the original House post URL into Link the
 launch post, then confirm. Opening on publication shifts the saved duration
 to start now. Uncheck that option to retain the selected dates. The verifier
 resolves the post author, ID and time on X before committing any changes.
-Three pre-priced, one-time X actions can share that single post. A quote of
-the original can qualify from its creation time, including the handoff gap.
+Four one-time X actions share that post. Like earns 2, repost 3, quote 5 and
+direct reply 1. Quotes and replies can qualify from the original post time,
+including the handoff gap. The follow is a separate account check.
 If the owner publishes early the waiting steps cannot award points until a
 valid URL is attached. Linking is atomic and allowed once. Other post bonuses
 continue to work independently.
 
 The YouTube action records only a channel visit. Subscribing is optional and
-the campaign does not claim to verify a subscriber. The artwork question uses
-the existing server-side accepted-answer check. Check each platform's current
+the campaign does not claim to verify a subscriber.
+
+Share on X and Copy link are unscored. X shortcuts open a confirmation or
+an editable composer. The three HERD picks suggest different captions and
+have no effect on prize allocation. If X renders the post URL as a plain link,
+copy the caption and choose Repost → Quote on the original. Only a native
+quote or a direct reply with the correct reference qualifies.
+
+Verify checks one page of recent posts for the connected author and target.
+If X search cannot find it, paste the link to your own post. The same author,
+reference, time and one-use proof checks apply to both routes. The ledger
+keeps the canonical proof URL, never the editable caption. No background
+searches or points for opening X. Check each platform's current
 promotional rules before opening participation. No announcement, approval of
 platform terms, messaging, prize transfer or draw is triggered by deployment.
 
