@@ -94,3 +94,46 @@ local('signing out invalidates a pending code request',async h=>{
 local('missing email configuration keeps email sign-in unavailable',async h=>{
   delete h.env.CAMPAIGNS_AUTH_PUBLISHABLE_KEY;assert.equal((await h.request('/config')).value.email.configured,false);assert.equal((await start(h)).value.error,'NOT_CONFIGURED');
 });
+
+test('alternate login addresses get safe primary email guidance without a second signup or recipient lookup',async()=>{
+  for(const [status,details,headers] of [
+    [422,{code:422,error_code:'user_already_exists',msg:'User already registered'},{}],
+    [422,{message:'User already registered'},{}],
+    [422,{code:'email_exists'},{}],
+    [422,{msg:'private details'},{'x-sb-error-code':'user_already_exists'}],
+    [400,{error_code:'validation_failed'},{}],
+    [409,{code:'identity_already_exists'},{}],
+    [422,{error_code:'email_address_invalid'},{}]
+  ]){
+    let attempts=0;
+    await assert.rejects(sendEmailCode(address,authEnv,async(url,params)=>{
+      attempts++;assert.ok(url.endsWith('/otp'));
+      assert.equal(JSON.parse(params.body).email,address);
+      return Response.json({...details,email:address},{status,headers});
+    }),e=>e.status===400&&e.code==='EMAIL_ADDRESS'&&/Your account/.test(e.message)&&!/already|registered|private details|example\.test/.test(e.message));
+    assert.equal(attempts,1);
+  }
+  for(const status of [401,403,422,503]){
+    await assert.rejects(sendEmailCode(address,authEnv,async()=>Response.json({error_code:'unexpected_failure',message:'sensitive'},{status})),
+      e=>e.status===503&&e.code==='EMAIL_UNAVAILABLE'&&!e.message.includes('sensitive'));
+  }
+  await assert.rejects(verifyEmailCode(address,code,authEnv,async()=>Response.json({code:'user_already_exists'},{status:422})),e=>e.code==='INVALID_CODE');
+});
+local('a failed alternate address never links an account and the same entrant can immediately use a primary address',async(h,calls,t)=>{
+  const u=await h.user('member'),normal=provider(calls);
+  t.mock.method(globalThis,'fetch',async(url,params)=>{
+    if(url.endsWith('/otp')&&JSON.parse(params.body).email==='elsewhere@example.test')
+      return Response.json({code:422,error_code:'user_already_exists',msg:'User already registered'},{status:422});
+    return normal(url,params);
+  });
+  const result=await start(h,'elsewhere@example.test',u.cookie);
+  assert.equal(result.value.error,'EMAIL_ADDRESS');assert.equal(result.status,400);
+  assert.equal(result.response.headers.has('set-cookie'),false);
+  assert.equal((await h.request('/email/pending',{cookie:u.cookie})).value.pending,false);
+  assert.equal(h.ledger.store.one("SELECT count(*) n FROM identities WHERE provider='email'").n,0);
+  const primary=await start(h,address,u.cookie);assert.equal(primary.status,200);
+  const verifyResult=await verify(h,u.cookie+'; '+primary.cookie);
+  assert.equal(verifyResult.status,200);
+  assert.equal((await h.request('/me',{cookie:verifyResult.cookie})).value.user.id,u.id);
+  assert.equal(h.ledger.store.one("SELECT count(*) n FROM identities WHERE provider='email'").n,1);
+});

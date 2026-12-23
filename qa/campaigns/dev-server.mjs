@@ -11,7 +11,10 @@ if(process.env.CAMPAIGN_TEST_EMAIL==='1'){
   Object.assign(h.env,{CAMPAIGNS_AUTH_URL:auth,CAMPAIGNS_AUTH_PUBLISHABLE_KEY:'sb_publishable_fixture_only'});
   globalThis.fetch=async(url,options)=>{
     if(!String(url).startsWith(auth+'/auth/v1/'))throw new Error('Network is disabled in the email fixture.');
-    if(String(url).endsWith('/otp'))return Response.json({});
+    if(String(url).endsWith('/otp')){
+      if(JSON.parse(options.body).email==='linked@example.test')return Response.json({code:422,error_code:'user_already_exists',msg:'User already registered'},{status:422});
+      return Response.json({});
+    }
     if(String(url).endsWith('/verify')){const input=JSON.parse(options.body);if(!fakeUsers.has(input.email))fakeUsers.set(input.email,crypto.randomUUID());return input.token==='11112222'?Response.json({access_token:'fixture-only',user:{id:fakeUsers.get(input.email),email:input.email,email_confirmed_at:'2026-01-01T00:00:00Z'}}):Response.json({error:'invalid code'},{status:401});}
     if(String(url).endsWith('/logout?scope=local'))return new Response(null,{status:204});
     throw new Error('Unexpected email fixture request.');

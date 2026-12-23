@@ -298,18 +298,20 @@ function renderAction(a){
   const linked=me.accounts?.some(x=>x.provider===provider);
   const bot=a.mode==='bot'&&!done&&!pending;
   const account=a.mode==='account', verify=account&&!linked&&!done;
+  const onDisplay=account&&campaign.slug==='herd';
+  const instructions=onDisplay&&!done?(linked?'Your on display. email is verified. Claim your entries below.':'Verify the email shown under Your account in on display. You can also create a new account here.'):a.instructions;
   const useX=a.mode==='api'&&Object.hasOwn(xLabels,a.type)&&(!done||progress?.testMode)&&!pending;
   const previous={discord_join:'Existing members qualify. No need to rejoin.',telegram:a.mode==='bot'?'Already a member? Get a campaign code below.':'Existing members qualify.'};
   const known=previous[a.type]&&['api','bot'].includes(a.mode)&&!done&&!pending;
   const label=account?'on display.':a.type==='youtube'?'YouTube':a.type.startsWith('x_')?'X':a.type.startsWith('instagram')?'Instagram':a.type==='telegram'?'Telegram':a.type==='discord_join'?'Discord':'page';
-  return `<div class="action-row"><button class="action-summary" data-expand="${esc(a.id)}" aria-controls="entry-${esc(a.id)}" aria-expanded="false"><span class="action-icon">${symbol(a.type)}</span><span class="action-name"><strong>${esc(a.label)}</strong><small>${a.addedAt?'Bonus · ':''}${done?'Completed':esc(modeLabel(a))}${a.frequency==='daily'?' · daily':''}${e&&!done?' · '+esc(e.status):''}</small></span><span class="action-points">${done?'✓ '+a.points:pending?'Pending':'+'+a.points}</span></button><div class="action-body" id="entry-${esc(a.id)}" data-action-body="${esc(a.id)}" hidden>${known?`<p class="existing-member">${previous[a.type]}</p>`:''}<p>${esc(a.instructions||'Complete this action to earn entries.')}${a.addedAt?' Added '+esc(date(a.addedAt,campaign.timeZone))+'.':''}</p>${e?.note?`<div class="notice">${esc(e.note)}</div>`:''}
+  return `<div class="action-row"><button class="action-summary" data-expand="${esc(a.id)}" aria-controls="entry-${esc(a.id)}" aria-expanded="false"><span class="action-icon">${symbol(a.type)}</span><span class="action-name"><strong>${esc(a.label)}</strong><small>${a.addedAt?'Bonus · ':''}${done?'Completed':esc(modeLabel(a))}${a.frequency==='daily'?' · daily':''}${e&&!done?' · '+esc(e.status):''}</small></span><span class="action-points">${done?'✓ '+a.points:pending?'Pending':'+'+a.points}</span></button><div class="action-body" id="entry-${esc(a.id)}" data-action-body="${esc(a.id)}" hidden>${known?`<p class="existing-member">${previous[a.type]}</p>`:''}<p>${esc(instructions||'Complete this action to earn entries.')}${a.addedAt?' Added '+esc(date(a.addedAt,campaign.timeZone))+'.':''}</p>${e?.note?`<div class="notice">${esc(e.note)}</div>`:''}
   ${useX?xActivity(a,linked,e):`
   ${bot?`<div class="bot-code"><a class="button light" href="https://t.me/bullenciaga" target="_blank" rel="noopener noreferrer">Open Telegram group ↗</a><button type="button" class="button light" data-tgbot="${esc(a.id)}">Get campaign code</button><div data-tgpanel="${esc(a.id)}" hidden><a target="_blank" rel="noopener noreferrer" class="button" data-tgchat="${esc(a.id)}">Open BULLENBOT ↗</a><p>Press Start in the private chat, copy the campaign code, then return to this tab within 10 minutes.</p><label>Campaign code<input type="text" data-tgcode="${esc(a.id)}" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Paste from BULLENBOT"></label><small>Never enter a Telegram sign-in code here.</small></div></div>`:''}
   ${a.mode==='review'?`<label>Post URL, proof link or evidence<textarea data-evidence="${esc(a.id)}" maxlength="3000" placeholder="Your handle, post link and supporting details">${esc(e?.evidence||'')}</textarea></label>`:''}
   ${a.mode==='answer'&&!done?`<label class="field">Your answer or code<input data-answer="${esc(a.id)}" maxlength="200" autocomplete="off"></label><p class="status-message">Capitalization and extra spaces do not matter. Five attempts per ten minutes.</p>`:''}
   ${ig?`<label class="field">Your Instagram username<input data-igusername="${esc(a.id)}" maxlength="30" placeholder="yourusername" autocapitalize="none"></label><button class="button light" data-igcode="${esc(a.id)}" ${done?'disabled':''}>Get my comment code</button><div data-igprompt="${esc(a.id)}" class="notice" hidden></div><p class="status-message">Add your personal code as a separate word in a new comment. We check the post, author and time directly with Instagram.</p>`:''}
   ${nl?'<p class="status-message">An optional House newsletter subscription. Entries require your permission and an email confirmation code. You can unsubscribe later without losing earned entries.</p>':''}
-  <div class="action-controls">${a.target&&!bot?`<a class="button light" href="${esc(a.target)}" target="_blank" rel="noopener noreferrer" data-visit="${esc(a.id)}">Open ${label} ↗</a>`:''}${a.mode==='api'&&!ig&&!done?`<button class="button ${linked?'light':''}" data-connect="${esc(provider)}">${linked?'Reconnect':'Connect'} ${label}</button>`:''}<button class="button" data-claim="${esc(a.id)}" ${bot||(a.type==='discord_join'&&a.mode==='api'&&!linked&&!done)?'hidden':''} ${done||pending?'disabled':''}>${bot?'Check membership':verify?'Verify email':account&&!done?'Claim account points':done?'Entries earned':pending?'Awaiting review':a.mode==='review'?'Submit evidence':nl?'Confirm subscription':a.mode==='api'?'Check & claim':'Claim entries'}</button></div>${a.mode==='review'?'<p class="status-message">Points count after the organizer approves your evidence.</p>':''}${a.mode==='visit'?'<p class="status-message">Open the link first. Return in five seconds to claim.</p>':''}`}</div></div>`;
+  <div class="action-controls">${a.target&&!bot&&!onDisplay?`<a class="button light" href="${esc(a.target)}" target="_blank" rel="noopener noreferrer" data-visit="${esc(a.id)}">Open ${label} ↗</a>`:''}${a.mode==='api'&&!ig&&!done?`<button class="button ${linked?'light':''}" data-connect="${esc(provider)}">${linked?'Reconnect':'Connect'} ${label}</button>`:''}<button class="button" data-claim="${esc(a.id)}" ${bot||(a.type==='discord_join'&&a.mode==='api'&&!linked&&!done)?'hidden':''} ${done||pending?'disabled':''}>${bot?'Check membership':verify?'Verify email':account&&!done?'Claim account points':done?'Entries earned':pending?'Awaiting review':a.mode==='review'?'Submit evidence':nl?'Confirm subscription':a.mode==='api'?'Check & claim':'Claim entries'}</button></div>${a.mode==='review'?'<p class="status-message">Points count after the organizer approves your evidence.</p>':''}${a.mode==='visit'?'<p class="status-message">Open the link first. Return in five seconds to claim.</p>':''}`}</div></div>`;
 }
 export function closeLabel(c){
   const w=c.window;
@@ -605,8 +607,9 @@ function renderDetail(){
   }));
   document.querySelectorAll('[data-claim]').forEach(b=>b.onclick=()=>busy(b,async()=>{
     if(demo){toast('This is a preview. No entry was submitted.');return;}if(!open)throw new Error('This campaign is not accepting entries.');if(!me.authenticated){showAccount();return;}if(!joined){focusJoin();throw new Error('Accept the rules and join before claiming entries.');}
-    if(c.actions.find(a=>a.id===b.dataset.claim)?.mode==='account'&&!me.accounts?.some(x=>x.provider==='email')){
-      showAccount();showEmail(await api('/email/pending'));return;
+    const action=c.actions.find(a=>a.id===b.dataset.claim);
+    if(action?.mode==='account'&&!me.accounts?.some(x=>x.provider==='email')){
+      await openEmail(action);return;
     }
     const block=b.closest('.action-body'),errorBox=$('[data-check-error]',block);
     if(errorBox)errorBox.hidden=true;
@@ -675,7 +678,7 @@ function showAccount(){
   const emailButton=$('#email-signin');
   if(emailButton)emailButton.onclick=()=>busy(emailButton,async()=>{
     if(demo){toast('Email sign-in is disabled in this example.');return;}
-    showEmail(await api('/email/pending'));
+    await openEmail();
   });
   document.querySelectorAll('[data-oauth]').forEach(b=>b.onclick=()=>connect(b.dataset.oauth,b));
   document.querySelectorAll('[data-wallet]').forEach(b=>b.onclick=()=>busy(b,async()=>{
@@ -702,18 +705,113 @@ function showUnsubscribe(token){
   $('#link-unsubscribe').onclick=e=>busy(e.currentTarget,async()=>{await api('/newsletter/unsubscribe',{method:'POST',data:{token}});$('#account-content').innerHTML='<h3>You’re unsubscribed.</h3><p>Your newsletter preference has been saved.</p>';});
   $('#account-dialog').showModal();history.replaceState(null,'',location.pathname);
 }
-function showEmail(pending={pending:false}){
-  $('#account-dialog h2').textContent=pending.pending?'Check your email':'Continue with email';
-  const target=$('#account-content');
-  target.innerHTML=pending.pending?`<form class="email-form" id="email-verify"><p>Enter the eight-digit code sent to <strong>${esc(pending.email)}</strong>.</p><p class="email-note">Look for an email from on display., our shared account service. Enter it here to continue.</p><label class="field">Email code<input class="email-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" minlength="8" maxlength="8" required placeholder="00000000"></label><button class="button full" type="submit">Verify & continue ↗</button><p class="status-message">This request expires after 10 minutes. Only your latest code works.</p><button class="text-link" type="button" id="email-restart">Use another email or request a new code</button></form>`:`<form class="email-form" id="email-start"><p>We’ll send you an eight-digit sign-in code.</p><label class="field">Email address<input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="you@example.com"></label><p class="email-note">This signs you in to on display. or creates an account. Your entries stay here. You won’t be subscribed to marketing.</p><button class="button full" type="submit">Send my sign-in code ↗</button></form>`;
-  target.insertAdjacentHTML('beforeend','<button class="text-link account-back" id="email-back">All sign-in options</button>');
-  if(campaign?.winnerContact)target.querySelector('form')?.insertAdjacentHTML('beforeend','<small>Your verified email will be available for prize contact. We keep it for this draw only if you choose email when joining.</small>');
-  $('#email-back').onclick=showAccount;
-  $('#email-start')?.addEventListener('submit',e=>{e.preventDefault();busy(e.submitter,async()=>{const next=await api('/email/start',{method:'POST',data:{email:e.target.elements.email.value}});showEmail(next);toast('Check your inbox for the sign-in code.');});});
-  $('#email-verify')?.addEventListener('submit',e=>{e.preventDefault();busy(e.submitter,async()=>{await api('/email/verify',{method:'POST',data:{code:e.target.elements.code.value,prizeCampaign:campaign?.winnerContact?campaign.slug:undefined}});me=await api('/me');accountLabel();$('#account-dialog').close();if(campaign){await loadDetail();if(!progress?.member)focusJoin();const step=campaign.actions.find(a=>a.mode==='account'&&!currentEntry(a));if(step&&progress?.member)document.querySelector('[data-expand="'+step.id+'"]')?.click();}toast('Email verified. Your account is linked.');});});
-  $('#email-restart')?.addEventListener('click',e=>busy(e.currentTarget,async()=>{if(Date.now()<pending.retryAt)throw new Error('Wait a minute after the previous request before sending another code.');await api('/email/cancel',{method:'POST',data:{}});showEmail();}));
-  target.querySelector('input')?.focus();
+async function openEmail(action=null){
+  const pending=await api('/email/pending');
+  const dialog=$('#account-dialog');
+  if(!dialog.open)dialog.showModal();
+  showEmail(pending,action);
 }
+
+function showEmail(pending={pending:false},action=null){
+  const dialog=$('#account-dialog'),target=$('#account-content');
+  const user=me.user?.id,slug=campaign?.slug;
+  const claimLabel=action?`Verify &amp; claim ${fmt(action.points)} ${action.points===1?'entry':'entries'}`:'Verify &amp; continue ↗';
+  const warning='<div id="email-feedback" role="alert" hidden></div>';
+  $('#account-dialog h2').textContent=pending.pending?'Check your email':action?'Verify your email':'Continue with email';
+  target.innerHTML=pending.pending?`<form class="email-form" id="email-verify">
+    <p>Enter the eight-digit code sent to <strong>${esc(pending.email)}</strong>.</p>
+    <p class="email-note">Use the latest code requested here. Enter it in this tab within 10 minutes.</p>
+    <label class="field">Email code<input class="email-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" minlength="8" maxlength="8" required placeholder="00000000"></label>
+    ${warning}
+    <button class="button full" type="submit">${claimLabel}</button>
+    <button class="text-link" type="button" id="email-restart">Change email or get a new code</button>
+  </form>`:`<form class="email-form" id="email-start">
+    <p>Existing members can find their email under <strong>Your account</strong> in <a class="text-link" href="https://ondisplay.app/" target="_blank" rel="noopener noreferrer">on display. ↗</a></p>
+    <p class="email-note">Your X, Google or Apple login may use a different email. Request the code here.</p>
+    <label class="field">Email address<input name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required placeholder="you@example.com"></label>
+    ${warning}
+    <button class="button full" type="submit">Send my sign-in code ↗</button>
+    <small>New here? Verification creates an on display. account without subscribing you to marketing.</small>
+  </form>`;
+  if(campaign?.winnerContact&&!progress?.member)target.querySelector('form').insertAdjacentHTML('beforeend','<small>You can choose your verified email for prize contact when you join.</small>');
+  target.insertAdjacentHTML('beforeend',action?'<button class="text-link account-back" id="email-back">Back to giveaway</button>':'<button class="text-link account-back" id="email-back">All sign-in options</button>');
+  $('#email-back').onclick=action?()=>dialog.close():showAccount;
+  const form=$('form',target),input=$('input',form),feedback=$('#email-feedback');
+  const submit=$('button[type=submit]',form),restart=$('#email-restart');
+  function clearFeedback(){
+    feedback.hidden=true;
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+  }
+  input.addEventListener('input',clearFeedback);
+  async function run(button,work){
+    if(form.getAttribute('aria-busy')==='true')return;
+    form.setAttribute('aria-busy','true');
+    clearFeedback();
+    const others=[submit,restart,$('#email-back')].filter(el=>el&&el!==button);
+    for(const el of others)el.disabled=true;
+    input.readOnly=true;
+    try{
+      await busy(button,async()=>{
+        try{await work();}
+        catch(error){
+          if(!form.isConnected||!dialog.open)throw error;
+          feedback.textContent=error.message;
+          feedback.hidden=false;
+          input.setAttribute('aria-describedby',feedback.id);
+          if(['INVALID_EMAIL','INVALID_CODE','EMAIL_ADDRESS'].includes(error.code)){
+            input.setAttribute('aria-invalid','true');input.focus();input.select();
+          }
+          feedback.scrollIntoView({block:'nearest'});
+        }
+      });
+    }finally{
+      form.removeAttribute('aria-busy');
+      input.readOnly=false;
+      for(const el of others)el.disabled=false;
+    }
+  }
+  form.onsubmit=e=>{
+    e.preventDefault();
+    run(submit,async()=>{
+      if(!pending.pending){
+        const next=await api('/email/start',{method:'POST',data:{email:input.value}});
+        if(dialog.open&&form.isConnected)showEmail(next,action);
+        return;
+      }
+      await api('/email/verify',{method:'POST',data:{code:input.value,prizeCampaign:campaign?.winnerContact&&!progress?.member?slug:undefined}});
+      if(form.isConnected)dialog.close();
+      me=await api('/me');accountLabel();
+      let result,claimError;
+      if(action&&user&&me.user?.id===user&&me.accounts?.some(a=>a.provider==='email')&&campaign?.slug===slug){
+        try{result=await api(`/campaigns/${slug}/actions/${action.id}/claim`,{method:'POST',data:{}});}
+        catch(error){claimError=error;}
+      }
+      if(campaign){
+        await loadDetail();
+        if(!progress?.member)focusJoin();
+        else{
+          const step=campaign.actions.find(a=>a.mode==='account');
+          if(step){
+            const row=$('[data-expand="'+step.id+'"]');
+            if(!currentEntry(step)&&row?.getAttribute('aria-expanded')==='false')row.click();
+            row?.scrollIntoView({block:'nearest'});
+          }
+        }
+      }
+      if(claimError)throw new Error('Email verified. '+claimError.message);
+      toast(result?.points?`Email verified. ${fmt(result.points)} ${result.points===1?'entry':'entries'} added.`:'Email verified. Your account is linked.');
+    });
+  };
+  if(restart)restart.onclick=()=>run(restart,async()=>{
+    const wait=Math.ceil((pending.retryAt-Date.now())/1000);
+    if(wait>0)throw new Error(`Wait ${wait} ${wait===1?'second':'seconds'} before requesting a new code.`);
+    await api('/email/cancel',{method:'POST',data:{}});
+    if(form.isConnected&&dialog.open)showEmail(undefined,action);
+  });
+  dialog.scrollTop=0;input.focus({preventScroll:true});
+}
+
 async function connect(provider,button){return busy(button,async()=>{
   if(demo){toast('Social sign-in is disabled in this example.');return;}
   if(!config?.providers[provider]?.configured)throw new Error('This social connection is not configured yet.');
