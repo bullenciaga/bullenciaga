@@ -1,5 +1,5 @@
 // Campaign rules and draw math are shared by the service and executable tests.
-export const VERSION = '1.8.0';
+export const VERSION = '1.8.1';
 export const HOUSE_X = '2118971614633037824';
 export const ACTIONS = {
   ondisplay: { label: 'Verify an on display. account', provider: 'email', modes: ['account'] },

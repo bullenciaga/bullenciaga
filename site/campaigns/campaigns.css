@@ -560,3 +560,15 @@ button.quiet:focus-visible,.text-link:focus-visible{outline-offset:1px}
   .qualified-list #refresh-qualified{padding:0 6px;font-size:12px}
   .studio-main .tabs button{font-size:12px}
 }
+
+/* Keep email recovery next to the field, including inside the account dialog. */
+#account-dialog .email-form{gap:14px;min-width:0}
+#account-dialog .email-form p{margin:0;overflow-wrap:anywhere}
+#account-dialog .email-form .text-link{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#account-dialog .email-form .field{font-size:13px;margin:0}
+#account-dialog #email-start input{font-size:16px}
+#account-dialog .email-form small,#account-dialog .email-form .email-note{color:var(--muted);font-size:13px;line-height:1.5}
+#email-feedback{padding:10px 12px;border-left:2px solid var(--ink);background:var(--hover);color:var(--ink);font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+#account-dialog .email-form button,#account-dialog .account-back{min-height:44px}
+#account-dialog .email-form .status-message{padding:0}
+#account-dialog .account-back{margin-top:8px}

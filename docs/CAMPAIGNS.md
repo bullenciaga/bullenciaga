@@ -105,6 +105,18 @@ Typed addresses alone never create campaign identities. An authenticated entrant
 can link email without changing their entrant ID; an email already linked to a
 different entrant cannot be taken over or silently merged.
 
+If a linked login uses a different address, the entrant should open **Your
+account** in on display. and use the primary address shown there. Request
+the code in the original campaign tab. An address the provider cannot use
+receives inline guidance. No alternate address is disclosed or retried.
+A failed send saves no new challenge. Throttling and outages remain separate
+from address errors.
+
+For joined entrants the on display. action offers an explicit verify-and-claim
+button. The normal account claim runs only after successful verification on
+the same entrant. If the second request fails, the verified user can retry
+the claim without another code. Ordinary sign-in never claims this step.
+
 Email sign-in stores a namespaced provider ID and masked email label, not the returned
 account-service access or refresh token. The short-lived full email challenge is
 removed on success, cancellation or expiry. The temporary provider session is

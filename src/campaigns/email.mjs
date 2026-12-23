@@ -27,6 +27,17 @@ async function authRequest(path, payload, env, fetcher) {
   if (response.status === 429) fail('EMAIL_LIMIT', 'Please wait before requesting or checking another code.', 429);
   if (!response.ok) {
     // Never expose provider responses, address existence, tokens or credentials.
+    // Linked providers can have a different address from the account's
+    // primary email. Never retry a signup or guess a different recipient.
+    if(path==='otp'&&[400,409,422].includes(response.status)){
+      let detail;
+      try{detail=await response.json();}catch{}
+      const reason=response.headers.get('x-sb-error-code')||detail?.error_code||detail?.code;
+      if(['user_already_exists','email_exists','identity_already_exists','email_address_invalid','validation_failed'].includes(reason)||
+        (response.status===422&&[detail?.msg,detail?.message].includes('User already registered'))){
+        fail('EMAIL_ADDRESS','No code was sent. Try the email shown under Your account in on display.',400);
+      }
+    }
     if (path === 'verify' && [400, 401, 403, 422].includes(response.status)) fail('INVALID_CODE', 'That code is invalid or expired. Check the latest email or request a new code.', 401);
     fail('EMAIL_UNAVAILABLE', 'Email sign-in is temporarily unavailable. Please try again shortly.', 503);
   }
