@@ -63,7 +63,7 @@ function showPiece(button){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-piece]');if(b)showPiece(b);});
 
-function tile(c){return `<a class="campaign-tile" href="/campaigns/${esc(c.slug)}">${prizeStrip(c.prizes,true)||`<img loading="lazy" src="${esc(c.cover)}" alt="${esc(c.title)} campaign artwork">`}<div class="tile-copy">${badge(statusFor(c))}<h3>${esc(c.title)}</h3><p>${esc(c.prizes.map(p=>p.name).join(' · '))}</p><p>${esc(closeLabel(c))}</p></div></a>`;}
+function tile(c){return `<a class="campaign-tile" href="/campaigns/${esc(c.slug)}">${prizeStrip(c.prizes,true)||`<img loading="lazy" src="${esc(c.cover)}" alt="${esc(c.title)} campaign artwork">`}<div class="tile-copy">${badge(statusFor(c))}<h3>${esc(c.title)}</h3><p>${esc(c.prizes.map(p=>p.name).join(' · '))}</p><p>${hasHousePicks(c)?'House Picks ↗':esc(closeLabel(c))}</p></div></a>`;}
 const passActions=[
   ['x_like','Like the giveaway post',2,'api','Like the original post on X, then connect X to check your like. Likes are private and need the account that liked the post.'],
   ['x_repost','Repost the giveaway',3,'api','Repost the original on X. Return here to check it once.'],
@@ -498,8 +498,57 @@ function restoreAction(prior){
   row.scrollIntoView({block:'start'});
 }
 
+// The House named these three picks off-site. Keep the published rules and
+// the campaign ledger intact. Any later Studio result uses its own renderer.
+const pickedHerd = [
+  ['HERD #349','463d4d4b'],
+  ['HERD #759','2eb0d47a'],
+  ['HERD #445','7826584e']
+];
+function hasHousePicks(c){
+  return !demo && c.id==='0a3d6081-5fbd-4786-b895-a6cea045e2f0' &&
+    c.slug==='herd' && !c.draw && c.status==='closed' && c.window?.phase==='closed' &&
+    c.prizes.length===3 && pickedHerd.every(([name],i)=>c.prizes[i].name===name && c.prizes[i].quantity===1);
+}
+function displayHousePicks(c){
+  const cards=pickedHerd.map(([name,id],i)=>{
+    const art=prizeArt(c.prizes[i]);
+    return `<article class="pick">
+      <button type="button" class="prize-card" data-piece="${name}" aria-label="View ${name}" aria-haspopup="dialog">
+        <img src="${art.src}" width="1024" height="1024" alt="${name}, ${esc(art.description)}">
+        <span>${name} <b aria-hidden="true">↗</b></span>
+      </button>
+      <p>Entrant <strong>${id}</strong></p>
+    </article>`;
+  }).join('');
+  const myId=me.authenticated&&progress?.member?me.user.id.slice(0,8):'';
+  app.innerHTML=`<div class="page herd-results">
+    <div class="breadcrumb"><a href="/campaigns">Campaigns</a><span>/</span><span>${esc(c.title)}</span></div>
+    <div class="result-head">
+      <div><p class="eyebrow">${badge('closed')} <span aria-hidden="true">/</span> House Picks</p>
+        <h1>${esc(c.title)}</h1></div>
+      <p>${fmt(c.window.qualified)} qualified entrants &nbsp;·&nbsp; ${fmt(c.stats.points)} entries</p>
+    </div>
+    <section class="herd-prizes result-picks" aria-label="House picks">${cards}</section>
+    <div class="result-info">
+      <div><h2>Thank you, bulls.</h2>
+      <p>Congratulations to everyone taking a bull home.</p></div>
+      <div>
+        <p>${myId?'Your entrant ID is <strong>'+esc(myId)+'</strong>. ':''}If your ID is listed, contact <a href="https://x.com/bullenciagahq" target="_blank" rel="noopener noreferrer">@bullenciagahq</a> or <a href="mailto:contact@bullenciaga.com">contact@bullenciaga.com</a> privately within seven days of this announcement. We’ll never ask for payment or a private key.</p>
+        <button class="text-link" id="open-rules">How we picked · Rules &amp; privacy ↗</button>
+      </div>
+    </div>
+  </div>`;
+  $('#open-rules').onclick=()=>{
+    showRules();
+    $('#rules-content h2').insertAdjacentHTML('afterend',`<h3>House picks</h3>
+      <p>We kept the first two names from a local draw. For HERD #445, we drew again to reach the recipient on X, even though entrants with a verified email were eligible. These are House Picks. Studio has no draw record for them.</p>`);
+  };
+}
+
 function renderDetail(){
   const c=campaign,status=statusFor(c),joined=progress?.member,open=status==='live';
+  if(hasHousePicks(c))return displayHousePicks(c);
   app.innerHTML=`<div class="page">${demo?'<div class="demo-strip">EXAMPLE ONLY · No active prize, no saved entries. Create your own campaign in the owner studio.</div>':''}<div class="breadcrumb"><a href="/campaigns">Campaigns</a><span>/</span><span>${esc(c.title)}</span></div><div class="detail-layout"><section>${prizeStrip(c.prizes)||`<img class="detail-image" src="${esc(c.cover)}" alt="${esc(c.title)} campaign artwork">`}<div class="detail-copy">${badge(demo?'example':status)}<h1>${esc(c.title)}</h1><p>${esc(c.description)}</p>${c.slug==='herd'?shareButton():''}<div class="prize-list">${c.prizes.map((p,i)=>`<div class="prize-row"><b>${String(i+1).padStart(2,'0')}</b><div><h3>${esc(p.name)}${p.quantity>1?' × '+p.quantity:''}</h3><p>${esc(p.description)}</p></div></div>`).join('')}</div><div class="details-meta"><p>Opens ${esc(date(c.startsAt,c.timeZone))} · ${esc(c.timeZone)}<br>${esc(closeLabel(c))}</p><p>${esc(c.eligibility)}</p><p><button class="text-link" id="open-rules">Campaign rules & privacy ↗</button></p>${c.commitment?`<p>Draw seed committed at publication.<br><span class="proof">${esc(c.commitment)}</span></p>`:''}</div>${c.draw?`<div class="notice"><h3>The draw is complete.</h3>${c.draw.winners.map(w=>`<div class="draw-winner"><strong>${esc(w.prize)}</strong>Entrant ${esc(w.participant)}<br>Draw position ${w.rank}</div>`).join('')}<button class="button light" id="public-proof">Download draw proof ↗</button></div>`:''}</div></section><section class="entry-panel">
     ${entryHeading(c,joined,open)}
     <div class="join-box${open&&!joined?' before-entry':''}">${joinPanel(c,joined,open,status)}</div>
@@ -645,7 +694,7 @@ function renderDetail(){
   }));
   $('#public-proof')?.addEventListener('click',()=>download(c.slug+'-draw-proof.json',c.draw));
 }
-function showRules(){const c=campaign;$('#rules-content').innerHTML=`<p class="eyebrow">${esc(c.title)}</p><h2>Rules &amp; privacy</h2><h3>Campaign rules</h3><p class="pre-line">${esc(c.rules)}</p><h3>Eligibility</h3><p class="pre-line">${esc(c.eligibility)}</p><h3>Privacy</h3><p class="pre-line">${esc(c.privacy)}</p><h3>How entries work</h3><p>Each approved point is one entry. Pending, rejected, revoked or disqualified entries are excluded. Daily actions reset in ${esc(c.timeZone)}. Platform checks reflect the moment of verification. Actions marked “organizer review” are checked by a person, and visits do not verify social engagement.</p><p>${c.allowRepeatWinners?'An entrant may win more than one prize.':'Each entrant may win at most one prize.'} The eligible entry snapshot and committed random seed are published with the draw, using anonymous entrant IDs.</p>`;$('#rules-dialog').showModal();}
+function showRules(){const c=campaign;$('#rules-content').innerHTML=`<p class="eyebrow">${esc(c.title)}</p><h2>Rules &amp; privacy</h2><h3>Campaign rules</h3><p class="pre-line">${esc(c.rules)}</p><h3>Eligibility</h3><p class="pre-line">${esc(c.eligibility)}</p><h3>Privacy</h3><p class="pre-line">${esc(c.privacy)}</p><h3>How entries work</h3><p>Each approved point is one entry. Pending, rejected, revoked or disqualified entries are excluded. Daily actions reset in ${esc(c.timeZone)}. Platform checks reflect the moment of verification. Actions marked “organizer review” are checked by a person, and visits do not verify social engagement.</p><p>${c.allowRepeatWinners?'An entrant may win more than one prize.':'Each entrant may win at most one prize.'}${hasHousePicks(c)?'':' The eligible entry snapshot and committed random seed are published with the draw, using anonymous entrant IDs.'}</p>`;$('#rules-dialog').showModal();}
 async function loadDetail(){const slug=location.pathname.split('/').filter(Boolean)[1];demo=slug==='preview';if(demo)return renderDemo();
   try{campaign=await api('/campaigns/'+slug);}
   catch(err){

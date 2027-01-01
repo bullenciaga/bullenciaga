@@ -2,7 +2,7 @@
 const herdURL='https://bullenciaga.com/campaigns/herd';
 const herdCard='https://bullenciaga.com/assets/giveaways/guest-pass/take-a-bull-home-v1.jpg';
 const cardTitle='Take a Bull Home | BULLENCIAGA';
-const cardDescription='Three HERD NFTs, three winners. Meet #349, #759 and #445 and choose how to enter the free BULLENCIAGA giveaway.';
+const cardDescription='Entries are closed. Meet the House picks for HERD #349, #759 and #445.';
 const cardAlt='HERD #349 in a black cap, #759 with white horns and #445 in a black hoodie. Take a Bull Home. Three HERD NFTs, three winners.';
 const cardHead=`<title>${cardTitle}</title>
 <link rel="canonical" href="${herdURL}">
